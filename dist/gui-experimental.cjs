@@ -1,4 +1,4 @@
-// opencode-fuel v1.1.4 — OpenCode Desktop (Electron) bundle
+// opencode-fuel v1.1.5 — OpenCode Desktop (Electron) bundle
 // Built from src/ with zero external dependencies.
 "use strict";
 const __modules = {

@@ -1,4 +1,4 @@
-// opencode-fuel v1.1.4 — OpenCode (Rune) Psychoscript bundle
+// opencode-fuel v1.1.5 — OpenCode (Rune) Psychoscript bundle
 // Built from src/ with zero external dependencies.
 "use strict";
 const __modules = {
@@ -2744,8 +2744,14 @@ function renderDialog(view, { snapshot, config, lang, refreshing, onRefresh, onO
   ]);
 }
 
-function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggleProvider, onResetConfig }) {
-  const detectedIds = new Set((snapshot?.providers || []).map((p) => p.id));
+function renderSettings(
+  view,
+  { snapshot, knownDetectedIds = [], config, lang, onUpdateConfig, onToggleProvider, onResetConfig },
+) {
+  const detectedIds = new Set(knownDetectedIds);
+  for (const p of snapshot?.providers || []) {
+    if (p && p.id) detectedIds.add(p.id);
+  }
   const disabled = new Set(config.providers.disabled || []);
 
   const composerOptions = [{ value: "auto", label: t(lang, "autoModel") }];
@@ -2764,7 +2770,7 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
   ];
 
   const placementValue =
-    config.display.placement === "bottom" || config.display.placement === "composer"
+    config.display.placement === "pill" || config.display.placement === "composer"
       ? "auto"
       : config.display.placement;
 
@@ -2788,11 +2794,11 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
         label: t(lang, "placement"),
         value: placementValue,
         options: [
-          { value: "auto", label: t(lang, "placeBottomAuto") },
+          { value: "auto", label: t(lang, "placePillAuto") },
           { value: "header", label: t(lang, "placeHeader") },
-          { value: "pill", label: t(lang, "placePill") },
+          { value: "bottom", label: t(lang, "placeBottom") },
           { value: "titlebar", label: t(lang, "placeTitlebar") },
-          { value: "both", label: t(lang, "placeRingsPill") },
+          { value: "both", label: t(lang, "placeHeaderPill") },
         ],
         onChange: (ev) => {
           if (ev && ev.value) onUpdateConfig({ display: { placement: ev.value } });
@@ -3075,6 +3081,7 @@ module.exports = plugin.defineWindow((ctx) => {
   const configStore = Store.Value("config", cloneDefaults());
   const changed = ctx.CreateSignal();
   const lastById = new Map();
+  const knownDetected = Object.create(null);
 
   let config = normalizeConfig(configStore.Get());
   let snapshot = { providers: [], updatedAt: 0 };
@@ -3220,6 +3227,10 @@ module.exports = plugin.defineWindow((ctx) => {
             env: {},
             now: Date.now(),
           });
+          for (let i = 0; i < result.providers.length; i++) {
+            const p = result.providers[i];
+            if (p && p.id) knownDetected[p.id] = true;
+          }
           snapshot = { providers: result.providers, updatedAt: result.updatedAt };
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
@@ -3263,23 +3274,22 @@ module.exports = plugin.defineWindow((ctx) => {
 
   function showHeader() {
     const p = config.display.placement;
-    return p === "header" && !isNarrow();
+    return (p === "header" || p === "both") && !isNarrow();
   }
 
   function showBottom() {
-    const p = config.display.placement;
-    return (
-      p === "auto" ||
-      p === "bottom" ||
-      p === "composer" ||
-      p === "both" ||
-      (p === "header" && isNarrow())
-    );
+    return config.display.placement === "bottom";
   }
 
   function showPill() {
     const p = config.display.placement;
-    return p === "pill" || p === "both";
+    return (
+      p === "auto" ||
+      p === "pill" ||
+      p === "composer" ||
+      p === "both" ||
+      (p === "header" && isNarrow())
+    );
   }
 
   function showTitlebar() {
@@ -3462,6 +3472,7 @@ module.exports = plugin.defineWindow((ctx) => {
       view.Memo("fuel-settings", memoKey("set"), () =>
         renderSettings(view, {
           snapshot,
+          knownDetectedIds: Object.keys(knownDetected),
           config,
           lang: getLang(),
           onUpdateConfig: updateConfig,

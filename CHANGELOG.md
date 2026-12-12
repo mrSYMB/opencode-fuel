@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.1.5 — 2026-12-12
+
+- **OpenCode (Rune) default placement restored to `ComposerPill`:** removes the separate `window.bottom` strip from default `"auto"` mode so the plugin sits cleanly beside `Shell` and other pills above the composer. `Session header` and `Bottom bar (rings)` remain selectable options in Settings.
+- **Stable provider order when toggling OFF:** remembers detected providers in `knownDetected` so turning a provider OFF switches it cleanly in place instead of jumping to the bottom of the list after refresh.
+
 ## v1.1.4 — 2026-12-12
 
 - **OpenCode (Rune) Settings persistence root cause fixed:** `Store.<name>.Changed` in `anomalyco/opencode-rune` (`services/watch.rs`) passes `Data::Nil` (`null`), which bypassed `val !== undefined` and reset `config` via `normalizeConfig(null)` on every toggle/dropdown click. The listener now always reads `configStore.Get()`.

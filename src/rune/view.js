@@ -322,8 +322,14 @@ function renderDialog(view, { snapshot, config, lang, refreshing, onRefresh, onO
   ]);
 }
 
-function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggleProvider, onResetConfig }) {
-  const detectedIds = new Set((snapshot?.providers || []).map((p) => p.id));
+function renderSettings(
+  view,
+  { snapshot, knownDetectedIds = [], config, lang, onUpdateConfig, onToggleProvider, onResetConfig },
+) {
+  const detectedIds = new Set(knownDetectedIds);
+  for (const p of snapshot?.providers || []) {
+    if (p && p.id) detectedIds.add(p.id);
+  }
   const disabled = new Set(config.providers.disabled || []);
 
   const composerOptions = [{ value: "auto", label: t(lang, "autoModel") }];
@@ -342,7 +348,7 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
   ];
 
   const placementValue =
-    config.display.placement === "bottom" || config.display.placement === "composer"
+    config.display.placement === "pill" || config.display.placement === "composer"
       ? "auto"
       : config.display.placement;
 
@@ -366,11 +372,11 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
         label: t(lang, "placement"),
         value: placementValue,
         options: [
-          { value: "auto", label: t(lang, "placeBottomAuto") },
+          { value: "auto", label: t(lang, "placePillAuto") },
           { value: "header", label: t(lang, "placeHeader") },
-          { value: "pill", label: t(lang, "placePill") },
+          { value: "bottom", label: t(lang, "placeBottom") },
           { value: "titlebar", label: t(lang, "placeTitlebar") },
-          { value: "both", label: t(lang, "placeRingsPill") },
+          { value: "both", label: t(lang, "placeHeaderPill") },
         ],
         onChange: (ev) => {
           if (ev && ev.value) onUpdateConfig({ display: { placement: ev.value } });

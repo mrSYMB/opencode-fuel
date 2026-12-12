@@ -95,6 +95,7 @@ module.exports = plugin.defineWindow((ctx) => {
   const configStore = Store.Value("config", cloneDefaults());
   const changed = ctx.CreateSignal();
   const lastById = new Map();
+  const knownDetected = Object.create(null);
 
   let config = normalizeConfig(configStore.Get());
   let snapshot = { providers: [], updatedAt: 0 };
@@ -240,6 +241,10 @@ module.exports = plugin.defineWindow((ctx) => {
             env: {},
             now: Date.now(),
           });
+          for (let i = 0; i < result.providers.length; i++) {
+            const p = result.providers[i];
+            if (p && p.id) knownDetected[p.id] = true;
+          }
           snapshot = { providers: result.providers, updatedAt: result.updatedAt };
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
@@ -283,23 +288,22 @@ module.exports = plugin.defineWindow((ctx) => {
 
   function showHeader() {
     const p = config.display.placement;
-    return p === "header" && !isNarrow();
+    return (p === "header" || p === "both") && !isNarrow();
   }
 
   function showBottom() {
-    const p = config.display.placement;
-    return (
-      p === "auto" ||
-      p === "bottom" ||
-      p === "composer" ||
-      p === "both" ||
-      (p === "header" && isNarrow())
-    );
+    return config.display.placement === "bottom";
   }
 
   function showPill() {
     const p = config.display.placement;
-    return p === "pill" || p === "both";
+    return (
+      p === "auto" ||
+      p === "pill" ||
+      p === "composer" ||
+      p === "both" ||
+      (p === "header" && isNarrow())
+    );
   }
 
   function showTitlebar() {
@@ -482,6 +486,7 @@ module.exports = plugin.defineWindow((ctx) => {
       view.Memo("fuel-settings", memoKey("set"), () =>
         renderSettings(view, {
           snapshot,
+          knownDetectedIds: Object.keys(knownDetected),
           config,
           lang: getLang(),
           onUpdateConfig: updateConfig,

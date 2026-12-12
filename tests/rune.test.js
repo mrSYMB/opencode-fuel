@@ -274,28 +274,18 @@ test("dist/rune/opencode-fuel builds cleanly and runs in strict Psychoscript-lik
   };
 
   // Under default "auto" placement:
-  // window.bottom renders native (5h)(w)(m) rings in BOTH wide and narrow windows;
-  // session.header and ComposerPill stay hidden unless explicitly selected.
+  // ComposerPill is shown above the composer; session.header and window.bottom stay hidden.
   assert.equal(headerSlot.render(viewHelper, { sessionId: "s1", directory: "/", compact: false }), null);
-  assert.equal(registered.pill.show({ sessionId: "s1", directory: "/" }), null);
-  const wideBottom = bottomSlot.render(viewHelper, { sessionId: "s1", directory: "/" });
-  assert.ok(wideBottom, "window.bottom must render rings by default when wide + in session");
-  assert.ok(findNode(wideBottom, "progressCircle"), "window.bottom must render ui.progressCircle rings");
-  assertNoNullChildren(wideBottom, "bottom-wide");
-  const bottomTrigger = collectNodes(wideBottom).find((n) => n.props?.key === "fuel-bottom-trigger");
-  assert.ok(bottomTrigger);
-  bottomTrigger.props.onPress();
-  assert.ok(popoverToggleCall, "Clicking bottom rings must toggle popover");
-  assert.equal(popoverToggleCall.id, "fuel");
-  assert.equal(popoverToggleCall.anchorKey, "fuel-bottom-trigger");
-  assert.equal(popoverToggleCall.side, "top");
-
-  narrowMode = true;
-  assert.ok(bottomSlot.render(viewHelper, { sessionId: "s1", directory: "/" }), "window.bottom must render rings in narrow mode");
-  narrowMode = false;
-
-  const draftBottom = bottomSlot.render(viewHelper, { sessionId: "", directory: "/" });
-  assert.ok(draftBottom, "window.bottom must render rings on draft screen");
+  assert.equal(bottomSlot.render(viewHelper, { sessionId: "s1", directory: "/" }), null);
+  const defaultPill = registered.pill.show({ sessionId: "s1", directory: "/" });
+  assert.ok(defaultPill, "ComposerPill must show by default under auto placement");
+  assert.equal(defaultPill.tone, "warning");
+  assert.ok(defaultPill.label.includes("5h 10%"));
+  assert.ok(defaultPill.label.includes("w 55%"));
+  currentModel = { providerId: "google-ai-plan", modelId: "gemini-4-neon" };
+  const ultraPill = registered.pill.show({ sessionId: "s1", directory: "/" });
+  assert.equal(ultraPill.label, "Ultra · Active");
+  currentModel = { providerId: "opencode-go", modelId: "default" };
 
   // Popover rendered by AddPopover must be self-framed with fill & shadow and no null children.
   const popTree = registered.popover.render(viewHelper, {});
@@ -327,7 +317,7 @@ test("dist/rune/opencode-fuel builds cleanly and runs in strict Psychoscript-lik
     seenKeys.add(w.props.key);
   }
 
-  // Test explicit "header" placement shows rings in session.header when wide and falls back to window.bottom when narrow.
+  // Test explicit "header" placement shows rings in session.header when wide and falls back to ComposerPill when narrow.
   const placementSelect = keyedWidgets.find((w) => w.props.key === "fuel-select-placement");
   assert.ok(placementSelect);
   placementSelect.props.onChange({ value: "header" });
@@ -337,34 +327,41 @@ test("dist/rune/opencode-fuel builds cleanly and runs in strict Psychoscript-lik
   assert.equal(hdrWide.props.menuTrigger, undefined);
   assert.ok(findNode(hdrWide, "progressCircle"));
   assert.equal(bottomSlot.render(viewHelper, { sessionId: "s1", directory: "/" }), null);
+  assert.equal(registered.pill.show({ sessionId: "s1", directory: "/" }), null);
   hdrWide.props.onPress();
   assert.equal(popoverToggleCall.anchorKey, "session-header-anchor");
   narrowMode = true;
   assert.equal(headerSlot.render(viewHelper, { sessionId: "s1", directory: "/", compact: false }), null);
-  assert.ok(bottomSlot.render(viewHelper, { sessionId: "s1", directory: "/" }));
+  assert.ok(registered.pill.show({ sessionId: "s1", directory: "/" }), "ComposerPill must show as narrow fallback in header mode");
   narrowMode = false;
 
-  // Test explicit "pill" placement shows ComposerPill with compact shortLabel.
-  placementSelect.props.onChange({ value: "pill" });
-  assert.equal(storedConfig.display.placement, "pill");
-  const defaultPill = registered.pill.show({ sessionId: "s1", directory: "/" });
-  assert.ok(defaultPill);
-  assert.equal(defaultPill.tone, "warning");
-  assert.ok(defaultPill.label.includes("5h 10%"));
-  assert.ok(defaultPill.label.includes("w 55%"));
-  currentModel = { providerId: "google-ai-plan", modelId: "gemini-4-neon" };
-  const ultraPill = registered.pill.show({ sessionId: "s1", directory: "/" });
-  assert.equal(ultraPill.label, "Ultra · Active");
-  currentModel = { providerId: "opencode-go", modelId: "default" };
+  // Test explicit "bottom" placement renders window.bottom rings.
+  placementSelect.props.onChange({ value: "bottom" });
+  assert.equal(storedConfig.display.placement, "bottom");
+  const btmTree = bottomSlot.render(viewHelper, { sessionId: "s1", directory: "/" });
+  assert.ok(btmTree);
+  assert.ok(findNode(btmTree, "progressCircle"));
+  const bottomTrigger = collectNodes(btmTree).find((n) => n.props?.key === "fuel-bottom-trigger");
+  assert.ok(bottomTrigger);
+  bottomTrigger.props.onPress();
+  assert.equal(popoverToggleCall.anchorKey, "fuel-bottom-trigger");
+  assert.equal(popoverToggleCall.side, "top");
 
-  // Test provider switch OFF and back ON survives Store.Changed(null) and Array.from(Set) => [].
-  const deepseekSwitch = keyedWidgets.find((w) => w.props.key === "fuel-switch-prov-deepseek");
-  assert.ok(deepseekSwitch);
-  deepseekSwitch.props.onChange({ checked: false });
-  assert.equal(JSON.stringify(storedConfig.providers.disabled), JSON.stringify(["deepseek"]));
-  const rerendered = collectNodes(registered.settings.render(viewHelper, {}));
-  const dsAfterOff = rerendered.find((n) => n.props?.key === "fuel-switch-prov-deepseek");
-  assert.equal(dsAfterOff.props.checked, false, "Switch must remain unchecked after Store.Changed(null)");
-  dsAfterOff.props.onChange({ checked: true });
+  // Test provider switch OFF stays at the exact same index even after refresh excludes it from snapshot.providers.
+  const switchesBefore = collectNodes(registered.settings.render(viewHelper, {})).filter(
+    (n) => n.type === "switch" && n.props?.key?.startsWith("fuel-switch-prov-"),
+  );
+  const goIdxBefore = switchesBefore.findIndex((n) => n.props.key === "fuel-switch-prov-opencode-go");
+  assert.ok(goIdxBefore >= 0);
+  switchesBefore[goIdxBefore].props.onChange({ checked: false });
+  await new Promise((r) => setTimeout(r, 30));
+  assert.equal(JSON.stringify(storedConfig.providers.disabled), JSON.stringify(["opencode-go"]));
+  const switchesAfter = collectNodes(registered.settings.render(viewHelper, {})).filter(
+    (n) => n.type === "switch" && n.props?.key?.startsWith("fuel-switch-prov-"),
+  );
+  const goIdxAfter = switchesAfter.findIndex((n) => n.props.key === "fuel-switch-prov-opencode-go");
+  assert.equal(goIdxAfter, goIdxBefore, "Toggling a detected provider OFF must keep it in place");
+  assert.equal(switchesAfter[goIdxAfter].props.checked, false, "Switch must remain unchecked after refresh & Store.Changed(null)");
+  switchesAfter[goIdxAfter].props.onChange({ checked: true });
   assert.equal(JSON.stringify(storedConfig.providers.disabled), JSON.stringify([]));
 });
