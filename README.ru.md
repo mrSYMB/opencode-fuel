@@ -23,6 +23,12 @@
 |---|---|---|
 | ![Поповер](docs/screenshots/popover-status.png) | ![Настройки](docs/screenshots/settings-display.png) | ![Провайдеры](docs/screenshots/settings-providers.png) |
 
+### OpenCode (Rune)
+
+| Пилюля над композером (по умолчанию) | Кольца в шапке сессии (опция) | Нативные настройки |
+|---|---|---|
+| ![Пилюля в Rune](docs/screenshots/rune-pill.png) | ![Кольца в шапке Rune](docs/screenshots/rune-header-rings.png) | ![Настройки в Rune](docs/screenshots/rune-settings.png) |
+
 ## Поддерживаемые провайдеры (15)
 
 | Провайдер | Тип | Статус проверки |

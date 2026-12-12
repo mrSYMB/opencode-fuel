@@ -23,6 +23,12 @@ A self-contained, zero-dependency multi-provider quota and balance indicator plu
 |---|---|---|
 | ![Popover status](docs/screenshots/popover-status.png) | ![Display settings](docs/screenshots/settings-display.png) | ![Provider toggles](docs/screenshots/settings-providers.png) |
 
+### OpenCode (Rune)
+
+| Composer Pill (default) | Session Header Rings (optional) | Native Settings Page |
+|---|---|---|
+| ![Rune composer pill](docs/screenshots/rune-pill.png) | ![Rune session header rings](docs/screenshots/rune-header-rings.png) | ![Rune settings](docs/screenshots/rune-settings.png) |
+
 ## Supported Providers (15)
 
 | Provider | Metrics | Verification Status |
