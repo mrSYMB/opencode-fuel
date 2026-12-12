@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.1.1 — 2026-12-12
+
+- **OpenCode (Rune) native rings in session header:** added `session.header` slot (`order: 5`) rendering native GPU `ui.progressCircle` rings (`5h`, `w`, `m`) or a compact status pill directly beside the context usage ring (`353k · $0.07`), clickable to open the native `Popover`. Default `"auto"` placement no longer shows a duplicate text pill above the composer.
+- **OpenCode (Rune) Settings controls fixed:** added unique `key` and `label` props to every `ui.select`, `ui.switch`, `ui.settingsList`, and `ui.button` so controls no longer collide on default host keys (`"select"` / `"switch"`). Added Ring Size selector and switched provider toggles to live `onToggleProvider`.
+- **Google AI Ultra refresh token check:** stopped showing false `Token expired` when the 1-hour OAuth access token is expired but a `refresh` token is present for lazy renewal.
+
 ## v1.1.0 — 2026-12-12
 
 - **OpenCode (Rune) support:** native Psychoscript JS plugin (`dist/rune/opencode-fuel/`) sharing the same provider core and formatting logic as OpenCode Desktop (Electron).

@@ -4,6 +4,12 @@ const ui = require("@opencode/ui");
 const { displayPercent, formatReset, formatUpdatedAgo, severity, t } = require("../format");
 const { PROVIDERS } = require("../providers");
 
+const RING_DIMS = {
+  sm: { ringSize: 20, labelSize: 7.5, strokeWidth: 1.4 },
+  md: { ringSize: 22, labelSize: 8.5, strokeWidth: 1.5 },
+  lg: { ringSize: 24, labelSize: 9, strokeWidth: 1.6 },
+};
+
 function toneFor(used, colors) {
   const sev = severity(used, colors);
   return sev === "danger" ? "danger" : sev === "warning" ? "warning" : "success";
@@ -14,6 +20,113 @@ function colorFor(used, colors) {
   if (sev === "danger") return "status-danger";
   if (sev === "warning") return "status-warning";
   return "status-success";
+}
+
+function selectHeaderMetrics(provider, config, compact) {
+  const list = Array.isArray(provider?.metrics) ? provider.metrics : [];
+  const allowed = new Set(config.display.windows || []);
+  const quotas = list.filter((m) => m.kind === "quota" && (!m.window || allowed.has(m.window)));
+  if (quotas.length > 0) {
+    return compact ? quotas.slice(0, 2) : quotas;
+  }
+  const other = list.filter((m) => m.kind === "balance" || m.kind === "status");
+  return other.length > 0 ? other.slice(0, compact ? 1 : 2) : list.slice(0, compact ? 1 : 2);
+}
+
+function buildHeaderTooltip(provider, metrics, config) {
+  if (!provider) return "OpenCode Fuel";
+  const parts = [];
+  for (const m of metrics) {
+    if (m.kind === "quota" && typeof m.used === "number") {
+      parts.push(`${m.label} ${Math.round(displayPercent(m.used, config.display.mode))}%`);
+    } else if (m.text) {
+      parts.push(m.text);
+    }
+  }
+  return parts.length > 0 ? `${provider.label}: ${parts.join(" · ")}` : `${provider.label} · OpenCode Fuel`;
+}
+
+function renderHeaderSlot(view, { provider, config, lang, compact, onTogglePopover }) {
+  if (config.display.hideWhenEmpty && (!provider || !provider.metrics?.length)) {
+    return null;
+  }
+
+  const metrics = selectHeaderMetrics(provider, config, compact);
+  const quotas = metrics.filter((m) => m.kind === "quota" && typeof m.used === "number");
+  const dims = RING_DIMS[config.display.size] || RING_DIMS.md;
+  const children = [];
+
+  if (quotas.length > 0) {
+    for (const m of quotas) {
+      const shown = Math.round(displayPercent(m.used, config.display.mode));
+      const keyName = m.key || m.window || m.label || "q";
+      children.push(
+        ui.box({ key: `fuel-ring-${keyName}`, w: dims.ringSize, h: dims.ringSize, center: true }, [
+          ui.progressCircle({
+            percentage: shown,
+            size: dims.ringSize,
+            strokeWidth: dims.strokeWidth,
+            track: "surface-4",
+            progress: colorFor(m.used, config.colors),
+          }),
+          ui.box({ pin: { left: 0, top: 0, right: 0, bottom: 0 }, center: true }, [
+            ui.text(m.label, {
+              size: dims.labelSize,
+              weight: "semibold",
+              color: "text-muted",
+              noWrap: true,
+            }),
+          ]),
+        ]),
+      );
+    }
+  } else if (provider && metrics.length > 0) {
+    const first = metrics[0];
+    const textVal = String(first.text || first.label || "");
+    const isExpired = /expired|error/i.test(textVal);
+    const dotColor = isExpired ? "status-warning" : "status-success";
+    const shortName = provider.shortLabel || provider.label;
+    const labelText =
+      textVal && shortName && !textVal.toLowerCase().includes(shortName.toLowerCase())
+        ? `${shortName} · ${textVal}`
+        : textVal || shortName;
+    children.push(ui.box({ key: "fuel-dot", w: 6, h: 6, radius: 3, fill: dotColor }));
+    children.push(
+      ui.text(labelText, {
+        size: 11.5,
+        color: "text-muted",
+        noWrap: true,
+      }),
+    );
+  } else {
+    children.push(
+      ui.text("Fuel", {
+        size: 11.5,
+        color: "text-muted",
+        noWrap: true,
+      }),
+    );
+  }
+
+  return ui.row(
+    {
+      key: "fuel-header-trigger",
+      role: "button",
+      label: "OpenCode Fuel",
+      help: buildHeaderTooltip(provider, metrics, config),
+      h: 26,
+      px: 6,
+      gap: 5,
+      align: "center",
+      radius: 6,
+      hover: "surface-hover",
+      press: "surface-press",
+      cursor: "pointer",
+      menuTrigger: true,
+      onPress: view.Handler(onTogglePopover),
+    },
+    children,
+  );
 }
 
 function renderProviderCard(p, config, lang) {
@@ -111,6 +224,7 @@ function renderPopover(view, { snapshot, config, lang, refreshing, onRefresh, on
       ui.text("OpenCode Fuel", { size: 13, weight: "semibold", color: "text-base" }),
       ui.spacer(),
       ui.button({
+        key: "fuel-pop-refresh",
         text: refreshing ? t(lang, "refreshing") : t(lang, "refresh"),
         size: "small",
         variant: "ghost",
@@ -118,6 +232,7 @@ function renderPopover(view, { snapshot, config, lang, refreshing, onRefresh, on
         onPress: view.Handler(onRefresh),
       }),
       ui.button({
+        key: "fuel-pop-settings",
         text: "⚙",
         label: t(lang, "openSettings"),
         size: "small",
@@ -146,12 +261,14 @@ function renderDialog(view, { snapshot, config, lang, refreshing, onRefresh, onO
     ui.row({ w: "full", align: "center", gap: 8 }, [
       ui.spacer(),
       ui.button({
+        key: "fuel-dlg-settings",
         text: t(lang, "openSettings"),
         size: "small",
         variant: "outline",
         onPress: view.Handler(onOpenSettings),
       }),
       ui.button({
+        key: "fuel-dlg-refresh",
         text: refreshing ? t(lang, "refreshing") : t(lang, "refresh"),
         size: "small",
         variant: "primary",
@@ -162,7 +279,7 @@ function renderDialog(view, { snapshot, config, lang, refreshing, onRefresh, onO
   ]);
 }
 
-function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onResetConfig }) {
+function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggleProvider, onResetConfig }) {
   const detectedIds = new Set((snapshot?.providers || []).map((p) => p.id));
   const disabled = new Set(config.providers.disabled || []);
 
@@ -181,10 +298,17 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onResetC
     ...PROVIDERS.filter((p) => !detectedIds.has(p.id)),
   ];
 
+  const placementValue =
+    config.display.placement === "header" || config.display.placement === "composer"
+      ? "auto"
+      : config.display.placement;
+
   const generalRows = [
     ui.settingsRow(
-      { id: "active", title: t(lang, "inComposer") },
+      { id: "fuel-active", title: t(lang, "activeProvider") },
       ui.select({
+        key: "fuel-select-active",
+        label: t(lang, "activeProvider"),
         value: config.providers.active || "auto",
         options: composerOptions,
         onChange: view.Handler((ev) => {
@@ -193,14 +317,16 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onResetC
       }),
     ),
     ui.settingsRow(
-      { id: "placement", title: t(lang, "placement") },
+      { id: "fuel-placement", title: t(lang, "placement") },
       ui.select({
-        value: config.display.placement,
+        key: "fuel-select-placement",
+        label: t(lang, "placement"),
+        value: placementValue,
         options: [
-          { value: "auto", label: t(lang, "placeAuto") },
+          { value: "auto", label: t(lang, "placeHeaderAuto") },
           { value: "pill", label: t(lang, "placePill") },
           { value: "titlebar", label: t(lang, "placeTitlebar") },
-          { value: "both", label: t(lang, "placeBoth") },
+          { value: "both", label: t(lang, "placeHeaderPill") },
         ],
         onChange: view.Handler((ev) => {
           if (ev && ev.value) onUpdateConfig({ display: { placement: ev.value } });
@@ -208,8 +334,26 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onResetC
       }),
     ),
     ui.settingsRow(
-      { id: "mode", title: t(lang, "mode") },
+      { id: "fuel-size", title: t(lang, "size") },
       ui.select({
+        key: "fuel-select-size",
+        label: t(lang, "size"),
+        value: config.display.size || "md",
+        options: [
+          { value: "sm", label: "S" },
+          { value: "md", label: "M" },
+          { value: "lg", label: "L" },
+        ],
+        onChange: view.Handler((ev) => {
+          if (ev && ev.value) onUpdateConfig({ display: { size: ev.value } });
+        }),
+      }),
+    ),
+    ui.settingsRow(
+      { id: "fuel-mode", title: t(lang, "mode") },
+      ui.select({
+        key: "fuel-select-mode",
+        label: t(lang, "mode"),
         value: config.display.mode,
         options: [
           { value: "used", label: t(lang, "modeUsed") },
@@ -221,8 +365,10 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onResetC
       }),
     ),
     ui.settingsRow(
-      { id: "resetFormat", title: t(lang, "resetFormat") },
+      { id: "fuel-reset-format", title: t(lang, "resetFormat") },
       ui.select({
+        key: "fuel-select-reset",
+        label: t(lang, "resetFormat"),
         value: config.display.resetFormat,
         options: [
           { value: "relative", label: t(lang, "resetRelative") },
@@ -234,8 +380,10 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onResetC
       }),
     ),
     ui.settingsRow(
-      { id: "language", title: t(lang, "language") },
+      { id: "fuel-language", title: t(lang, "language") },
       ui.select({
+        key: "fuel-select-language",
+        label: t(lang, "language"),
         value: config.display.language,
         options: [
           { value: "auto", label: "Auto" },
@@ -248,8 +396,10 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onResetC
       }),
     ),
     ui.settingsRow(
-      { id: "refreshSeconds", title: t(lang, "refreshSec") },
+      { id: "fuel-refresh-seconds", title: t(lang, "refreshSec") },
       ui.select({
+        key: "fuel-select-refresh",
+        label: t(lang, "refreshSec"),
         value: String(config.providers.refreshSeconds),
         options: [
           { value: "15", label: "15s" },
@@ -266,8 +416,10 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onResetC
       }),
     ),
     ui.settingsRow(
-      { id: "hideWhenEmpty", title: t(lang, "hideWhenEmpty") },
+      { id: "fuel-hide-empty", title: t(lang, "hideWhenEmpty") },
       ui.switch({
+        key: "fuel-switch-hide-empty",
+        label: t(lang, "hideWhenEmpty"),
         checked: Boolean(config.display.hideWhenEmpty),
         onChange: view.Handler((ev) => {
           onUpdateConfig({ display: { hideWhenEmpty: Boolean(ev?.checked) } });
@@ -281,17 +433,24 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onResetC
     const enabled = !disabled.has(p.id);
     return ui.settingsRow(
       {
-        id: `prov-${p.id}`,
+        id: `fuel-prov-${p.id}`,
         title: p.label,
         description: isDetected ? t(lang, "onlyDetected") : undefined,
       },
       ui.switch({
+        key: `fuel-switch-prov-${p.id}`,
+        label: p.label,
         checked: enabled,
         onChange: view.Handler((ev) => {
-          const next = new Set(config.providers.disabled || []);
-          if (ev?.checked) next.delete(p.id);
-          else next.add(p.id);
-          onUpdateConfig({ providers: { disabled: Array.from(next) } });
+          const nextChecked = Boolean(ev?.checked);
+          if (typeof onToggleProvider === "function") {
+            onToggleProvider(p.id, nextChecked);
+          } else {
+            const next = new Set(config.providers.disabled || []);
+            if (nextChecked) next.delete(p.id);
+            else next.add(p.id);
+            onUpdateConfig({ providers: { disabled: Array.from(next) } });
+          }
         }),
       }),
     );
@@ -299,6 +458,7 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onResetC
 
   const quickActions = [
     ui.button({
+      key: "fuel-set-enable-all",
       text: t(lang, "enableAll"),
       size: "small",
       variant: "ghost",
@@ -308,6 +468,7 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onResetC
   if (detectedIds.size > 0) {
     quickActions.push(
       ui.button({
+        key: "fuel-set-only-detected",
         text: t(lang, "onlyDetected"),
         size: "small",
         variant: "ghost",
@@ -320,16 +481,17 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onResetC
   }
 
   return ui.col({ w: "full", pad: 16, gap: 16 }, [
-    ui.settingsList({}, generalRows),
+    ui.settingsList({ key: "fuel-settings-general" }, generalRows),
     ui.row({ w: "full", align: "center", gap: 6 }, [
       ui.text(t(lang, "providersList"), { size: 13, weight: "semibold", color: "text-base" }),
       ui.spacer(),
       ...quickActions,
     ]),
-    ui.settingsList({}, providerRows),
+    ui.settingsList({ key: "fuel-settings-providers" }, providerRows),
     ui.row({ w: "full", align: "center" }, [
       ui.spacer(),
       ui.button({
+        key: "fuel-set-reset",
         text: t(lang, "resetDefaults"),
         size: "small",
         variant: "outline",
@@ -342,6 +504,7 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onResetC
 module.exports = {
   toneFor,
   colorFor,
+  renderHeaderSlot,
   renderPopover,
   renderDialog,
   renderSettings,

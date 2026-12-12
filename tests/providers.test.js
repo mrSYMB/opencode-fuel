@@ -349,6 +349,16 @@ test("google-ai-plan detects active and expired OAuth cleanly and stays distinct
   assert.equal(active.metrics[0].text, "Active");
   assert.ok(active.metrics[0].detail.includes("me@gmail.com"));
 
+  const refreshed = await ultra.fetch({
+    creds: [{
+      integrationID: "google-ai-plan",
+      value: { type: "oauth", access: "u_tok", refresh: "g_refresh", expires: now - 1000 },
+    }],
+    now,
+  });
+  assert.equal(refreshed.status, "status");
+  assert.equal(refreshed.metrics[0].text, "Active");
+
   const expired = await ultra.fetch({
     creds: [{
       integrationID: "google-ai-plan",

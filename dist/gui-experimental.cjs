@@ -1,4 +1,4 @@
-// opencode-fuel v1.1.0 — OpenCode Desktop (Electron) bundle
+// opencode-fuel v1.1.1 — OpenCode Desktop (Electron) bundle
 // Built from src/ with zero external dependencies.
 "use strict";
 const __modules = {
@@ -36,7 +36,7 @@ const DEFAULT_CONFIG = {
 const VALID_MODES = new Set(["used", "remaining"]);
 const VALID_STYLES = new Set(["rings", "bars", "text"]);
 const VALID_SIZES = new Set(["sm", "md", "lg"]);
-const VALID_PLACEMENTS = new Set(["auto", "composer", "pill", "titlebar", "both"]);
+const VALID_PLACEMENTS = new Set(["auto", "header", "composer", "pill", "titlebar", "both"]);
 const VALID_RESET_FORMATS = new Set(["relative", "datetime"]);
 const VALID_LANGUAGES = new Set(["auto", "ru", "en"]);
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
@@ -504,10 +504,14 @@ const DICT = {
     size: "Размер",
     placement: "Позиция",
     placeAuto: "Авто",
+    placeHeader: "Шапка сессии",
+    placeHeaderAuto: "Шапка сессии (авто)",
+    placeHeaderPill: "Шапка + пилюля",
     placeComposer: "Композер",
     placePill: "Пилюля",
     placeTitlebar: "Заголовок",
     placeBoth: "Везде",
+    activeProvider: "Отображаемый провайдер",
     openSettings: "Настройки",
     googleUltraHint: "Месячный пул пилота (ai.dev)",
     resetFormat: "Сброс",
@@ -561,10 +565,14 @@ const DICT = {
     size: "Size",
     placement: "Placement",
     placeAuto: "Auto",
+    placeHeader: "Session header",
+    placeHeaderAuto: "Session header (auto)",
+    placeHeaderPill: "Header + pill",
     placeComposer: "Composer",
     placePill: "Pill",
     placeTitlebar: "Titlebar",
     placeBoth: "Both",
+    activeProvider: "Displayed provider",
     openSettings: "Settings",
     googleUltraHint: "Monthly pilot pool (ai.dev)",
     resetFormat: "Reset time",
@@ -1304,7 +1312,8 @@ module.exports = {
         ? v.metadata.email.trim()
         : undefined;
     const expires = parseTimestamp(v.expires);
-    const expired = expires !== undefined && expires <= now;
+    const hasRefresh = typeof v.refresh === "string" && v.refresh.trim().length > 0;
+    const expired = expires !== undefined && expires <= now && !hasRefresh;
 
     if (expired) {
       return {

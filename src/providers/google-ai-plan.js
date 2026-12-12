@@ -28,7 +28,8 @@ module.exports = {
         ? v.metadata.email.trim()
         : undefined;
     const expires = parseTimestamp(v.expires);
-    const expired = expires !== undefined && expires <= now;
+    const hasRefresh = typeof v.refresh === "string" && v.refresh.trim().length > 0;
+    const expired = expires !== undefined && expires <= now && !hasRefresh;
 
     if (expired) {
       return {

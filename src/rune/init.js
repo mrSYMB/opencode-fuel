@@ -5,7 +5,7 @@ const { cloneDefaults, normalizeConfig } = require("../config");
 const { displayPercent, resolveLang, severity, t } = require("../format");
 const { redact } = require("../http");
 const { fetchAllProviders, matchProviderForModel } = require("../providers");
-const { renderDialog, renderPopover, renderSettings } = require("./view");
+const { renderDialog, renderHeaderSlot, renderPopover, renderSettings } = require("./view");
 
 function mergeConfigPatch(base, patch) {
   if (!patch || typeof patch !== "object") return base;
@@ -49,11 +49,16 @@ function formatSummaryLabel(provider, config) {
   if (!provider) return "Fuel";
   const metrics = selectSummaryMetrics(provider, config);
   if (metrics.length === 0) return provider.label;
+  const shortName = provider.shortLabel || provider.label;
   const parts = metrics.map((m) => {
     if (m.kind === "quota" && typeof m.used === "number") {
       return `${m.label} ${Math.round(displayPercent(m.used, config.display.mode))}%`;
     }
-    return m.text || m.label;
+    const textVal = String(m.text || m.label || "");
+    if (shortName && textVal && !textVal.toLowerCase().includes(shortName.toLowerCase())) {
+      return `${shortName} · ${textVal}`;
+    }
+    return textVal || shortName;
   });
   return parts.join(" · ");
 }
@@ -74,6 +79,7 @@ module.exports = plugin.defineWindow((ctx) => {
   const Store = ctx.GetService("Store");
   const Composer = ctx.GetService("Composer");
   const Dialog = ctx.GetService("Dialog");
+  const Popover = ctx.GetService("Popover");
   const Layout = ctx.GetService("Layout");
   const I18n = ctx.GetService("I18n");
   const Models = ctx.GetService("Models");
@@ -123,6 +129,13 @@ module.exports = plugin.defineWindow((ctx) => {
     }
   }
 
+  function toggleProvider(id, enabled) {
+    const next = new Set(config.providers.disabled || []);
+    if (enabled) next.delete(id);
+    else next.add(id);
+    updateConfig({ providers: { disabled: Array.from(next) } });
+  }
+
   function resetConfig() {
     config = cloneDefaults();
     try {
@@ -134,6 +147,9 @@ module.exports = plugin.defineWindow((ctx) => {
   }
 
   function openSettings() {
+    try {
+      Popover?.Close?.();
+    } catch {}
     try {
       Dialog?.Close?.();
     } catch {}
@@ -242,9 +258,14 @@ module.exports = plugin.defineWindow((ctx) => {
     }
   }
 
+  function showHeader() {
+    const p = config.display.placement;
+    return p === "auto" || p === "header" || p === "composer" || p === "both";
+  }
+
   function showPill() {
     const p = config.display.placement;
-    return p === "auto" || p === "composer" || p === "pill" || p === "both";
+    return p === "pill" || p === "both";
   }
 
   function showTitlebar() {
@@ -252,12 +273,66 @@ module.exports = plugin.defineWindow((ctx) => {
     return p === "titlebar" || p === "both";
   }
 
-  function memoKey(prefix) {
+  function memoKey(prefix, extra = "") {
     let themeId = "";
     try {
       themeId = Theme?.Current?.()?.id || "";
     } catch {}
-    return `${prefix}:${changed.Version()}:${configStore.Version()}:${refreshing ? 1 : 0}:${themeId}:${getLang()}`;
+    const modelProv = getModel()?.providerId || getModel()?.providerID || "";
+    return `${prefix}:${changed.Version()}:${configStore.Version()}:${refreshing ? 1 : 0}:${themeId}:${getLang()}:${modelProv}:${extra}`;
+  }
+
+  function toggleHeaderPopover() {
+    try {
+      Popover?.Toggle?.({
+        id: "fuel",
+        anchorKey: "fuel-header-trigger",
+        triggerKey: "fuel-header-trigger",
+        side: "bottom",
+        align: "end",
+        gap: 6,
+      });
+    } catch {}
+  }
+
+  if (typeof ctx.AddPopover === "function") {
+    ctx.AddPopover({
+      id: "fuel",
+      title: "OpenCode Fuel",
+      width: 320,
+      render: (view) =>
+        view.Memo("fuel-popover", memoKey("pop"), () =>
+          renderPopover(view, {
+            snapshot,
+            config,
+            lang: getLang(),
+            refreshing,
+            onRefresh: () => void refresh(true),
+            onOpenSettings: openSettings,
+          }),
+        ),
+    });
+  }
+
+  if (typeof ctx.AddSlot === "function") {
+    ctx.AddSlot({
+      id: "header",
+      at: "session.header",
+      order: 5,
+      render: (view, props) => {
+        if (!showHeader()) return null;
+        const compact = Boolean(props?.compact);
+        return view.Memo("fuel-header", memoKey("hdr", compact ? "c" : "f"), () =>
+          renderHeaderSlot(view, {
+            provider: pickActiveProvider(snapshot, config, getModel()),
+            config,
+            lang: getLang(),
+            compact,
+            onTogglePopover: toggleHeaderPopover,
+          }),
+        );
+      },
+    });
   }
 
   ctx.AddComposerPill({
@@ -335,6 +410,7 @@ module.exports = plugin.defineWindow((ctx) => {
           config,
           lang: getLang(),
           onUpdateConfig: updateConfig,
+          onToggleProvider: toggleProvider,
           onResetConfig: resetConfig,
         }),
       ),
