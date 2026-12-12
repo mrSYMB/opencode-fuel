@@ -13,6 +13,7 @@ A self-contained, zero-dependency multi-provider quota and balance indicator plu
 ## Features
 
 - **3 Indicator Styles:** circular `rings`, compact `bars`, and `text` chips in `S / M / L` sizes, configurable stroke width, and theme-native or custom hex colors.
+- **Native UX for Both Clients:** inline `5h / w / m` rings next to `↑` in **OpenCode Desktop (Electron)**; compact `ComposerPill` above the composer by default in **OpenCode (Rune)** (works at any window width alongside `Shell`, opens native ring popover on click, with optional `Session header`, `Bottom bar`, and `Titlebar` placements in Settings).
 - **Model-Aware Tracking:** automatically displays the quota of your active composer model (`auto`), or locks to any provider from Settings.
 - **Interactive Popover:** click any indicator to inspect all active providers, reset timers, trigger a live force-refresh (`↻`), and tweak settings without restarting Desktop.
 - **Resilient Across OpenCode Updates:** uses only the official `@opencode/plugin/gui` + `effect` runtime, requires no third-party quota plugins, and falls back to the official `ComposerPill` slot if composer DOM selectors ever change.
@@ -26,8 +27,8 @@ A self-contained, zero-dependency multi-provider quota and balance indicator plu
 
 | Provider | Metrics | Verification Status |
 |---|---|---|
-| **OpenCode Go** | Quotas (`5h / w / m`) | Live-tested on Desktop + unit tests |
-| **Google AI Ultra** (`google-ai-plan`) | Connection & token status* | Unit-tested |
+| **OpenCode Go** | Quotas (`5h / w / m`) | Live-tested on Desktop & Rune + unit tests |
+| **Google AI Ultra** (`google-ai-plan`) | Connection & token status* | Live-tested on Rune + unit tests |
 | **DeepSeek** | Balance (`USD / CNY`) | Unit-tested against API spec |
 | **OpenAI** (Plus/Pro/Codex) | Quotas + credits | Unit-tested against API spec |
 | **Anthropic** (Claude OAuth) | Quotas (`5h / w / m`) | Unit-tested against API spec |
@@ -73,7 +74,7 @@ Uninstall: `./install.sh --uninstall`.
 ```bash
 npm run pack
 ```
-Creates `dist/opencode-fuel-bundle.zip` containing `gui-experimental.cjs`, `install.ps1`, `install.cmd`, `install.sh`, `README.md`, `README.ru.md`, and `LICENSE`.
+Creates `dist/opencode-fuel-bundle.zip` containing `gui-experimental.cjs`, `rune/opencode-fuel/`, `install.ps1`, `install.cmd`, `install.sh`, `README.md`, `README.ru.md`, and `LICENSE`.
 
 ## Configuration
 

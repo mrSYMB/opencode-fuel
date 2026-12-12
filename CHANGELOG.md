@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.2.0 — 2026-12-12
+
+- **Finalized dual-client UX:**
+  - **OpenCode Desktop (Electron):** inline `5h / w / m` rings inside the composer next to `↑` with interactive popover and settings.
+  - **OpenCode (Rune):** compact `ComposerPill` above the composer by default (works cleanly alongside `Shell` at any window width, opens native ring popover on click), with optional **Session header** (`session.header` rings + narrow fallback), **Bottom bar (rings)** (`window.bottom`), and **Titlebar** placements in `Settings → OpenCode Fuel`.
+- **Google AI Ultra (`google-ai-plan`):** refresh-token-aware OAuth status (`Active` / `Token expired`) with compact `Ultra · Active` label.
+- **Psychoscript compatibility & stable Settings:** fixed `Store.Changed(null)` resets, removed `Array.from(Set)` calls, added unique widget keys, and preserved provider list order when toggling providers OFF.
+
 ## v1.1.5 — 2026-12-12
 
 - **OpenCode (Rune) default placement restored to `ComposerPill`:** removes the separate `window.bottom` strip from default `"auto"` mode so the plugin sits cleanly beside `Shell` and other pills above the composer. `Session header` and `Bottom bar (rings)` remain selectable options in Settings.

@@ -1,4 +1,4 @@
-// opencode-fuel v1.1.5 — OpenCode (Rune) Psychoscript bundle
+// opencode-fuel v1.2.0 — OpenCode (Rune) Psychoscript bundle
 // Built from src/ with zero external dependencies.
 "use strict";
 const __modules = {
