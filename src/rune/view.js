@@ -122,7 +122,6 @@ function renderHeaderSlot(view, { provider, config, lang, compact, onTogglePopov
       hover: "surface-hover",
       press: "surface-press",
       cursor: "pointer",
-      menuTrigger: true,
       onPress: view.Handler(onTogglePopover),
     },
     children,
@@ -148,6 +147,18 @@ function renderProviderCard(p, config, lang) {
       const shown = Math.round(displayPercent(m.used, config.display.mode));
       const word = config.display.mode === "remaining" ? t(lang, "remaining") : t(lang, "used");
       const reset = m.reset ? ` · ${formatReset(m.reset, config.display.resetFormat, lang)}` : "";
+      const metricColChildren = [
+        ui.row({ w: "full", align: "center", gap: 6 }, [
+          ui.text(m.title, { size: 12, color: "text-base" }),
+          ui.spacer(),
+          ui.text(`${shown}% ${word}`, { size: 11, color: "text-muted" }),
+        ]),
+      ];
+      if (reset) {
+        metricColChildren.push(
+          ui.text(`${t(lang, "reset")}${reset}`, { size: 10.5, color: "text-faint" }),
+        );
+      }
       body.push(
         ui.row({ w: "full", align: "center", gap: 8 }, [
           ui.progressCircle({
@@ -157,29 +168,23 @@ function renderProviderCard(p, config, lang) {
             track: "surface-3",
             progress: colorFor(m.used, config.colors),
           }),
-          ui.col({ grow: 1, minW: 0, gap: 1 }, [
-            ui.row({ w: "full", align: "center", gap: 6 }, [
-              ui.text(m.title, { size: 12, color: "text-base" }),
-              ui.spacer(),
-              ui.text(`${shown}% ${word}`, { size: 11, color: "text-muted" }),
-            ]),
-            reset
-              ? ui.text(`${t(lang, "reset")}${reset}`, { size: 10.5, color: "text-faint" })
-              : null,
-          ]),
+          ui.col({ grow: 1, minW: 0, gap: 1 }, metricColChildren),
         ]),
       );
     } else {
-      body.push(
-        ui.col({ w: "full", gap: 2 }, [
-          ui.row({ w: "full", align: "center", gap: 6 }, [
-            ui.text(m.title, { size: 12, color: "text-base" }),
-            ui.spacer(),
-            ui.badge({ text: m.text || t(lang, "noData") }),
-          ]),
-          m.detail ? ui.text(m.detail, { size: 10.5, color: "text-faint", wrap: true }) : null,
+      const otherColChildren = [
+        ui.row({ w: "full", align: "center", gap: 6 }, [
+          ui.text(m.title, { size: 12, color: "text-base" }),
+          ui.spacer(),
+          ui.badge({ text: m.text || t(lang, "noData") }),
         ]),
-      );
+      ];
+      if (m.detail) {
+        otherColChildren.push(
+          ui.text(m.detail, { size: 10.5, color: "text-faint", wrap: true }),
+        );
+      }
+      body.push(ui.col({ w: "full", gap: 2 }, otherColChildren));
     }
   }
 
@@ -215,11 +220,28 @@ function renderProvidersList(snapshot, config, lang) {
   );
 }
 
-function renderPopover(view, { snapshot, config, lang, refreshing, onRefresh, onOpenSettings }) {
+function renderPopover(view, { snapshot, config, lang, refreshing, framed = false, onRefresh, onOpenSettings }) {
   const ago = formatUpdatedAgo(snapshot?.updatedAt, lang) || "—";
   const statusText = snapshot?.error ? t(lang, "stale") : "OK";
+  const containerProps = framed
+    ? {
+        key: "fuel-popover-card",
+        w: 300,
+        pad: 10,
+        gap: 10,
+        radius: 10,
+        fill: "surface-1",
+        border: "border-base",
+        shadow: "floating",
+      }
+    : {
+        key: "fuel-popover-body",
+        w: 300,
+        pad: 10,
+        gap: 10,
+      };
 
-  return ui.col({ w: 300, pad: 10, gap: 10 }, [
+  return ui.col(containerProps, [
     ui.row({ w: "full", align: "center", gap: 6 }, [
       ui.text("OpenCode Fuel", { size: 13, weight: "semibold", color: "text-base" }),
       ui.spacer(),
@@ -299,7 +321,7 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
   ];
 
   const placementValue =
-    config.display.placement === "header" || config.display.placement === "composer"
+    config.display.placement === "pill" || config.display.placement === "composer"
       ? "auto"
       : config.display.placement;
 
@@ -323,8 +345,8 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
         label: t(lang, "placement"),
         value: placementValue,
         options: [
-          { value: "auto", label: t(lang, "placeHeaderAuto") },
-          { value: "pill", label: t(lang, "placePill") },
+          { value: "auto", label: t(lang, "placePillAuto") },
+          { value: "header", label: t(lang, "placeHeader") },
           { value: "titlebar", label: t(lang, "placeTitlebar") },
           { value: "both", label: t(lang, "placeHeaderPill") },
         ],

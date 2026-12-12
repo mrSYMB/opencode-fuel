@@ -1,9 +1,10 @@
 id = "opencode-fuel"
 name = "OpenCode Fuel"
-version = "1.1.1"
-contract = "1.5"
+version = "1.1.2"
+contract = "1.13"
 description = "Multi-provider quota and balance indicators for OpenCode"
 entry = "init.js"
 
 [[stores]]
 name = "config"
+scope = "global"

@@ -1,4 +1,4 @@
-// opencode-fuel v1.1.1 — OpenCode Desktop (Electron) bundle
+// opencode-fuel v1.1.2 — OpenCode Desktop (Electron) bundle
 // Built from src/ with zero external dependencies.
 "use strict";
 const __modules = {
@@ -504,6 +504,7 @@ const DICT = {
     size: "Размер",
     placement: "Позиция",
     placeAuto: "Авто",
+    placePillAuto: "Над композером (авто)",
     placeHeader: "Шапка сессии",
     placeHeaderAuto: "Шапка сессии (авто)",
     placeHeaderPill: "Шапка + пилюля",
@@ -565,6 +566,7 @@ const DICT = {
     size: "Size",
     placement: "Placement",
     placeAuto: "Auto",
+    placePillAuto: "Above composer (auto)",
     placeHeader: "Session header",
     placeHeaderAuto: "Session header (auto)",
     placeHeaderPill: "Header + pill",
@@ -2353,6 +2355,7 @@ async function fetchAllProviders({
         const state = {
           id: provider.id,
           label: provider.label,
+          shortLabel: provider.shortLabel,
           status,
           metrics,
           updatedAt: now,
@@ -2366,6 +2369,7 @@ async function fetchAllProviders({
         return {
           id: provider.id,
           label: provider.label,
+          shortLabel: provider.shortLabel,
           status: "error",
           metrics: prev ? prev.metrics : [],
           error: msg,

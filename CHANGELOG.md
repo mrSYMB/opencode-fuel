@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.1.2 — 2026-12-12
+
+- **OpenCode (Rune) default placement switched to `ComposerPill`:** always visible above the composer alongside built-in pills (Subagents, Todos, Shell) with compact labels (`5h 0% · w 2% · m 1%` or `Ultra · Active`). Switching to **Session header** automatically falls back to `ComposerPill` in narrow windows (`Layout.Narrow()`).
+- **OpenCode (Rune) header popover fixed:** anchored to `"session-header-anchor"`, removed `menuTrigger: true`, added self-framing (`surface-1` + `floating` shadow) for `AddPopover`, removed `null` child entries in provider cards, and bumped manifest to `contract = "1.13"` with `scope = "global"` on the config store.
+- **Compact `shortLabel` propagation:** included `shortLabel` in provider snapshots so status/balance providers display concisely (`Ultra · Active` instead of `Google AI Ultra · Active`).
+
 ## v1.1.1 — 2026-12-12
 
 - **OpenCode (Rune) native rings in session header:** added `session.header` slot (`order: 5`) rendering native GPU `ui.progressCircle` rings (`5h`, `w`, `m`) or a compact status pill directly beside the context usage ring (`353k · $0.07`), clickable to open the native `Popover`. Default `"auto"` placement no longer shows a duplicate text pill above the composer.

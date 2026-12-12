@@ -77,6 +77,7 @@ async function fetchAllProviders({
         const state = {
           id: provider.id,
           label: provider.label,
+          shortLabel: provider.shortLabel,
           status,
           metrics,
           updatedAt: now,
@@ -90,6 +91,7 @@ async function fetchAllProviders({
         return {
           id: provider.id,
           label: provider.label,
+          shortLabel: provider.shortLabel,
           status: "error",
           metrics: prev ? prev.metrics : [],
           error: msg,

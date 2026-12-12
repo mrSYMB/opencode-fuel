@@ -121,7 +121,9 @@ module.exports = plugin.defineWindow((ctx) => {
     config = mergeConfigPatch(config, patch);
     try {
       configStore.Set(config);
-    } catch {}
+    } catch (err) {
+      console.warn("[opencode-fuel] configStore.Set failed:", err);
+    }
     restartTimer();
     notify();
     if (patch && patch.providers) {
@@ -140,7 +142,9 @@ module.exports = plugin.defineWindow((ctx) => {
     config = cloneDefaults();
     try {
       configStore.Set(config);
-    } catch {}
+    } catch (err) {
+      console.warn("[opencode-fuel] configStore.Set reset failed:", err);
+    }
     restartTimer();
     notify();
     void refresh(true);
@@ -258,14 +262,28 @@ module.exports = plugin.defineWindow((ctx) => {
     }
   }
 
+  function isNarrow() {
+    try {
+      return Boolean(Layout?.Narrow?.());
+    } catch {
+      return false;
+    }
+  }
+
   function showHeader() {
     const p = config.display.placement;
-    return p === "auto" || p === "header" || p === "composer" || p === "both";
+    return (p === "header" || p === "both") && !isNarrow();
   }
 
   function showPill() {
     const p = config.display.placement;
-    return p === "pill" || p === "both";
+    return (
+      p === "auto" ||
+      p === "pill" ||
+      p === "composer" ||
+      p === "both" ||
+      (p === "header" && isNarrow())
+    );
   }
 
   function showTitlebar() {
@@ -279,20 +297,23 @@ module.exports = plugin.defineWindow((ctx) => {
       themeId = Theme?.Current?.()?.id || "";
     } catch {}
     const modelProv = getModel()?.providerId || getModel()?.providerID || "";
-    return `${prefix}:${changed.Version()}:${configStore.Version()}:${refreshing ? 1 : 0}:${themeId}:${getLang()}:${modelProv}:${extra}`;
+    const widthFlag = isNarrow() ? "n" : "w";
+    return `${prefix}:${changed.Version()}:${configStore.Version()}:${refreshing ? 1 : 0}:${themeId}:${getLang()}:${modelProv}:${widthFlag}:${extra}`;
   }
 
   function toggleHeaderPopover() {
     try {
       Popover?.Toggle?.({
         id: "fuel",
-        anchorKey: "fuel-header-trigger",
+        anchorKey: "session-header-anchor",
         triggerKey: "fuel-header-trigger",
         side: "bottom",
         align: "end",
-        gap: 6,
+        gap: 8,
       });
-    } catch {}
+    } catch (err) {
+      console.warn("[opencode-fuel] Popover.Toggle failed:", err);
+    }
   }
 
   if (typeof ctx.AddPopover === "function") {
@@ -307,6 +328,7 @@ module.exports = plugin.defineWindow((ctx) => {
             config,
             lang: getLang(),
             refreshing,
+            framed: true,
             onRefresh: () => void refresh(true),
             onOpenSettings: openSettings,
           }),
@@ -356,6 +378,7 @@ module.exports = plugin.defineWindow((ctx) => {
           config,
           lang: getLang(),
           refreshing,
+          framed: false,
           onRefresh: () => void refresh(true),
           onOpenSettings: openSettings,
         }),
@@ -431,7 +454,8 @@ module.exports = plugin.defineWindow((ctx) => {
 
   if (configStore.Changed?.Connect) {
     configStore.Changed.Connect((val) => {
-      config = normalizeConfig(val);
+      const next = val !== undefined ? val : configStore.Get();
+      config = normalizeConfig(next);
       restartTimer();
       notify();
     });
