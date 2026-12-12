@@ -59,7 +59,11 @@ function parseGeminiBuckets(buckets) {
       });
     }
   }
-  return Array.from(tiers.values()).slice(0, 3);
+  const out = [];
+  tiers.forEach((v) => {
+    if (out.length < 3) out.push(v);
+  });
+  return out;
 }
 
 function parseAgyBuckets(body) {
@@ -98,7 +102,9 @@ function parseAgyBuckets(body) {
       });
     }
   }
-  return Array.from(byWin.values());
+  const out = [];
+  byWin.forEach((v) => out.push(v));
+  return out;
 }
 
 module.exports = {

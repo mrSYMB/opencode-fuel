@@ -46,7 +46,7 @@ function buildHeaderTooltip(provider, metrics, config) {
   return parts.length > 0 ? `${provider.label}: ${parts.join(" · ")}` : `${provider.label} · OpenCode Fuel`;
 }
 
-function renderHeaderSlot(view, { provider, config, lang, compact, onTogglePopover }) {
+function renderRingsTrigger(view, { triggerKey, provider, config, lang, compact, onTogglePopover }) {
   if (config.display.hideWhenEmpty && (!provider || !provider.metrics?.length)) {
     return null;
   }
@@ -61,7 +61,7 @@ function renderHeaderSlot(view, { provider, config, lang, compact, onTogglePopov
       const shown = Math.round(displayPercent(m.used, config.display.mode));
       const keyName = m.key || m.window || m.label || "q";
       children.push(
-        ui.box({ key: `fuel-ring-${keyName}`, w: dims.ringSize, h: dims.ringSize, center: true }, [
+        ui.box({ key: `${triggerKey}-ring-${keyName}`, w: dims.ringSize, h: dims.ringSize, center: true }, [
           ui.progressCircle({
             percentage: shown,
             size: dims.ringSize,
@@ -90,7 +90,7 @@ function renderHeaderSlot(view, { provider, config, lang, compact, onTogglePopov
       textVal && shortName && !textVal.toLowerCase().includes(shortName.toLowerCase())
         ? `${shortName} · ${textVal}`
         : textVal || shortName;
-    children.push(ui.box({ key: "fuel-dot", w: 6, h: 6, radius: 3, fill: dotColor }));
+    children.push(ui.box({ key: `${triggerKey}-dot`, w: 6, h: 6, radius: 3, fill: dotColor }));
     children.push(
       ui.text(labelText, {
         size: 11.5,
@@ -110,7 +110,7 @@ function renderHeaderSlot(view, { provider, config, lang, compact, onTogglePopov
 
   return ui.row(
     {
-      key: "fuel-header-trigger",
+      key: triggerKey,
       role: "button",
       label: "OpenCode Fuel",
       help: buildHeaderTooltip(provider, metrics, config),
@@ -122,9 +122,30 @@ function renderHeaderSlot(view, { provider, config, lang, compact, onTogglePopov
       hover: "surface-hover",
       press: "surface-press",
       cursor: "pointer",
-      onPress: view.Handler(onTogglePopover),
+      onPress: onTogglePopover,
     },
     children,
+  );
+}
+
+function renderHeaderSlot(view, opts) {
+  return renderRingsTrigger(view, { ...opts, triggerKey: "fuel-header-trigger" });
+}
+
+function renderBottomSlot(view, opts) {
+  const trigger = renderRingsTrigger(view, { ...opts, compact: false, triggerKey: "fuel-bottom-trigger" });
+  if (!trigger) return null;
+  return ui.col(
+    {
+      key: "fuel-bottom-bar",
+      role: "group",
+      label: "OpenCode Fuel",
+      w: "full",
+      px: 12,
+      py: 3,
+      clip: true,
+    },
+    [ui.row({ key: "fuel-bottom-row", w: "full", align: "center" }, [ui.spacer(), trigger])],
   );
 }
 
@@ -320,10 +341,7 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
     ...PROVIDERS.filter((p) => !detectedIds.has(p.id)),
   ];
 
-  const placementValue =
-    config.display.placement === "pill" || config.display.placement === "composer"
-      ? "auto"
-      : config.display.placement;
+  const placementValue = config.display.placement === "composer" ? "auto" : config.display.placement;
 
   const generalRows = [
     ui.settingsRow(
@@ -333,9 +351,9 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
         label: t(lang, "activeProvider"),
         value: config.providers.active || "auto",
         options: composerOptions,
-        onChange: view.Handler((ev) => {
+        onChange: (ev) => {
           if (ev && ev.value) onUpdateConfig({ providers: { active: ev.value } });
-        }),
+        },
       }),
     ),
     ui.settingsRow(
@@ -345,14 +363,16 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
         label: t(lang, "placement"),
         value: placementValue,
         options: [
-          { value: "auto", label: t(lang, "placePillAuto") },
+          { value: "auto", label: t(lang, "placeRingsAuto") },
+          { value: "bottom", label: t(lang, "placeBottom") },
           { value: "header", label: t(lang, "placeHeader") },
+          { value: "pill", label: t(lang, "placePill") },
           { value: "titlebar", label: t(lang, "placeTitlebar") },
-          { value: "both", label: t(lang, "placeHeaderPill") },
+          { value: "both", label: t(lang, "placeRingsPill") },
         ],
-        onChange: view.Handler((ev) => {
+        onChange: (ev) => {
           if (ev && ev.value) onUpdateConfig({ display: { placement: ev.value } });
-        }),
+        },
       }),
     ),
     ui.settingsRow(
@@ -366,9 +386,9 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
           { value: "md", label: "M" },
           { value: "lg", label: "L" },
         ],
-        onChange: view.Handler((ev) => {
+        onChange: (ev) => {
           if (ev && ev.value) onUpdateConfig({ display: { size: ev.value } });
-        }),
+        },
       }),
     ),
     ui.settingsRow(
@@ -381,9 +401,9 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
           { value: "used", label: t(lang, "modeUsed") },
           { value: "remaining", label: t(lang, "modeRemaining") },
         ],
-        onChange: view.Handler((ev) => {
+        onChange: (ev) => {
           if (ev && ev.value) onUpdateConfig({ display: { mode: ev.value } });
-        }),
+        },
       }),
     ),
     ui.settingsRow(
@@ -396,9 +416,9 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
           { value: "relative", label: t(lang, "resetRelative") },
           { value: "datetime", label: t(lang, "resetDatetime") },
         ],
-        onChange: view.Handler((ev) => {
+        onChange: (ev) => {
           if (ev && ev.value) onUpdateConfig({ display: { resetFormat: ev.value } });
-        }),
+        },
       }),
     ),
     ui.settingsRow(
@@ -412,9 +432,9 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
           { value: "ru", label: "RU" },
           { value: "en", label: "EN" },
         ],
-        onChange: view.Handler((ev) => {
+        onChange: (ev) => {
           if (ev && ev.value) onUpdateConfig({ display: { language: ev.value } });
-        }),
+        },
       }),
     ),
     ui.settingsRow(
@@ -430,11 +450,11 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
           { value: "120", label: "120s" },
           { value: "300", label: "300s" },
         ],
-        onChange: view.Handler((ev) => {
+        onChange: (ev) => {
           if (ev && ev.value) {
             onUpdateConfig({ providers: { refreshSeconds: Number(ev.value) || 30 } });
           }
-        }),
+        },
       }),
     ),
     ui.settingsRow(
@@ -443,9 +463,9 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
         key: "fuel-switch-hide-empty",
         label: t(lang, "hideWhenEmpty"),
         checked: Boolean(config.display.hideWhenEmpty),
-        onChange: view.Handler((ev) => {
-          onUpdateConfig({ display: { hideWhenEmpty: Boolean(ev?.checked) } });
-        }),
+        onChange: (ev) => {
+          onUpdateConfig({ display: { hideWhenEmpty: ev?.checked === true } });
+        },
       }),
     ),
   ];
@@ -463,17 +483,16 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
         key: `fuel-switch-prov-${p.id}`,
         label: p.label,
         checked: enabled,
-        onChange: view.Handler((ev) => {
-          const nextChecked = Boolean(ev?.checked);
+        onChange: (ev) => {
+          const nextChecked = ev?.checked === true;
           if (typeof onToggleProvider === "function") {
             onToggleProvider(p.id, nextChecked);
           } else {
-            const next = new Set(config.providers.disabled || []);
-            if (nextChecked) next.delete(p.id);
-            else next.add(p.id);
-            onUpdateConfig({ providers: { disabled: Array.from(next) } });
+            const cur = Array.isArray(config.providers.disabled) ? config.providers.disabled : [];
+            const next = nextChecked ? cur.filter((x) => x !== p.id) : cur.includes(p.id) ? cur.slice() : cur.concat([p.id]);
+            onUpdateConfig({ providers: { disabled: next } });
           }
-        }),
+        },
       }),
     );
   });
@@ -484,7 +503,7 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
       text: t(lang, "enableAll"),
       size: "small",
       variant: "ghost",
-      onPress: view.Handler(() => onUpdateConfig({ providers: { disabled: [] } })),
+      onPress: () => onUpdateConfig({ providers: { disabled: [] } }),
     }),
   ];
   if (detectedIds.size > 0) {
@@ -494,10 +513,10 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
         text: t(lang, "onlyDetected"),
         size: "small",
         variant: "ghost",
-        onPress: view.Handler(() => {
+        onPress: () => {
           const next = PROVIDERS.filter((p) => !detectedIds.has(p.id)).map((p) => p.id);
           onUpdateConfig({ providers: { disabled: next } });
-        }),
+        },
       }),
     );
   }
@@ -527,6 +546,7 @@ module.exports = {
   toneFor,
   colorFor,
   renderHeaderSlot,
+  renderBottomSlot,
   renderPopover,
   renderDialog,
   renderSettings,

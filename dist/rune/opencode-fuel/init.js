@@ -1,4 +1,4 @@
-// opencode-fuel v1.1.2 — OpenCode (Rune) Psychoscript bundle
+// opencode-fuel v1.1.3 — OpenCode (Rune) Psychoscript bundle
 // Built from src/ with zero external dependencies.
 "use strict";
 const __modules = {
@@ -36,10 +36,24 @@ const DEFAULT_CONFIG = {
 const VALID_MODES = new Set(["used", "remaining"]);
 const VALID_STYLES = new Set(["rings", "bars", "text"]);
 const VALID_SIZES = new Set(["sm", "md", "lg"]);
-const VALID_PLACEMENTS = new Set(["auto", "header", "composer", "pill", "titlebar", "both"]);
+const VALID_PLACEMENTS = new Set(["auto", "header", "bottom", "composer", "pill", "titlebar", "both"]);
 const VALID_RESET_FORMATS = new Set(["relative", "datetime"]);
 const VALID_LANGUAGES = new Set(["auto", "ru", "en"]);
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
+
+function uniqueStrings(list) {
+  const seen = Object.create(null);
+  const out = [];
+  for (let i = 0; i < list.length; i++) {
+    const raw = list[i];
+    if (typeof raw !== "string") continue;
+    const val = raw.trim();
+    if (!val || seen[val]) continue;
+    seen[val] = true;
+    out.push(val);
+  }
+  return out;
+}
 
 function isPlainObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -101,11 +115,9 @@ function normalizeConfig(raw) {
     typeof d.hideWhenEmpty === "boolean" ? d.hideWhenEmpty : out.display.hideWhenEmpty;
 
   if (Array.isArray(d.windows)) {
-    const cleaned = d.windows
-      .filter((w) => typeof w === "string" && w.trim().length > 0)
-      .map((w) => w.trim());
+    const cleaned = uniqueStrings(d.windows);
     if (cleaned.length > 0) {
-      out.display.windows = Array.from(new Set(cleaned));
+      out.display.windows = cleaned;
     }
   }
 
@@ -123,9 +135,7 @@ function normalizeConfig(raw) {
   out.providers.active =
     typeof p.active === "string" && p.active.trim() ? p.active.trim() : out.providers.active;
   if (Array.isArray(p.disabled)) {
-    out.providers.disabled = Array.from(
-      new Set(p.disabled.filter((id) => typeof id === "string" && id.trim()).map((id) => id.trim())),
-    );
+    out.providers.disabled = uniqueStrings(p.disabled);
   }
   out.providers.refreshSeconds = Math.round(
     clampNumber(p.refreshSeconds, 15, 600, out.providers.refreshSeconds),
@@ -280,6 +290,9 @@ const DICT = {
     size: "Размер",
     placement: "Позиция",
     placeAuto: "Авто",
+    placeRingsAuto: "Кольца (авто)",
+    placeBottom: "Снизу (кольца)",
+    placeRingsPill: "Кольца + пилюля",
     placePillAuto: "Над композером (авто)",
     placeHeader: "Шапка сессии",
     placeHeaderAuto: "Шапка сессии (авто)",
@@ -342,6 +355,9 @@ const DICT = {
     size: "Size",
     placement: "Placement",
     placeAuto: "Auto",
+    placeRingsAuto: "Rings (auto)",
+    placeBottom: "Bottom bar (rings)",
+    placeRingsPill: "Rings + pill",
     placePillAuto: "Above composer (auto)",
     placeHeader: "Session header",
     placeHeaderAuto: "Session header (auto)",
@@ -1174,7 +1190,11 @@ function parseGeminiBuckets(buckets) {
       });
     }
   }
-  return Array.from(tiers.values()).slice(0, 3);
+  const out = [];
+  tiers.forEach((v) => {
+    if (out.length < 3) out.push(v);
+  });
+  return out;
 }
 
 function parseAgyBuckets(body) {
@@ -1213,7 +1233,9 @@ function parseAgyBuckets(body) {
       });
     }
   }
-  return Array.from(byWin.values());
+  const out = [];
+  byWin.forEach((v) => out.push(v));
+  return out;
 }
 
 module.exports = {
@@ -2444,7 +2466,7 @@ function buildHeaderTooltip(provider, metrics, config) {
   return parts.length > 0 ? `${provider.label}: ${parts.join(" · ")}` : `${provider.label} · OpenCode Fuel`;
 }
 
-function renderHeaderSlot(view, { provider, config, lang, compact, onTogglePopover }) {
+function renderRingsTrigger(view, { triggerKey, provider, config, lang, compact, onTogglePopover }) {
   if (config.display.hideWhenEmpty && (!provider || !provider.metrics?.length)) {
     return null;
   }
@@ -2459,7 +2481,7 @@ function renderHeaderSlot(view, { provider, config, lang, compact, onTogglePopov
       const shown = Math.round(displayPercent(m.used, config.display.mode));
       const keyName = m.key || m.window || m.label || "q";
       children.push(
-        ui.box({ key: `fuel-ring-${keyName}`, w: dims.ringSize, h: dims.ringSize, center: true }, [
+        ui.box({ key: `${triggerKey}-ring-${keyName}`, w: dims.ringSize, h: dims.ringSize, center: true }, [
           ui.progressCircle({
             percentage: shown,
             size: dims.ringSize,
@@ -2488,7 +2510,7 @@ function renderHeaderSlot(view, { provider, config, lang, compact, onTogglePopov
       textVal && shortName && !textVal.toLowerCase().includes(shortName.toLowerCase())
         ? `${shortName} · ${textVal}`
         : textVal || shortName;
-    children.push(ui.box({ key: "fuel-dot", w: 6, h: 6, radius: 3, fill: dotColor }));
+    children.push(ui.box({ key: `${triggerKey}-dot`, w: 6, h: 6, radius: 3, fill: dotColor }));
     children.push(
       ui.text(labelText, {
         size: 11.5,
@@ -2508,7 +2530,7 @@ function renderHeaderSlot(view, { provider, config, lang, compact, onTogglePopov
 
   return ui.row(
     {
-      key: "fuel-header-trigger",
+      key: triggerKey,
       role: "button",
       label: "OpenCode Fuel",
       help: buildHeaderTooltip(provider, metrics, config),
@@ -2520,9 +2542,30 @@ function renderHeaderSlot(view, { provider, config, lang, compact, onTogglePopov
       hover: "surface-hover",
       press: "surface-press",
       cursor: "pointer",
-      onPress: view.Handler(onTogglePopover),
+      onPress: onTogglePopover,
     },
     children,
+  );
+}
+
+function renderHeaderSlot(view, opts) {
+  return renderRingsTrigger(view, { ...opts, triggerKey: "fuel-header-trigger" });
+}
+
+function renderBottomSlot(view, opts) {
+  const trigger = renderRingsTrigger(view, { ...opts, compact: false, triggerKey: "fuel-bottom-trigger" });
+  if (!trigger) return null;
+  return ui.col(
+    {
+      key: "fuel-bottom-bar",
+      role: "group",
+      label: "OpenCode Fuel",
+      w: "full",
+      px: 12,
+      py: 3,
+      clip: true,
+    },
+    [ui.row({ key: "fuel-bottom-row", w: "full", align: "center" }, [ui.spacer(), trigger])],
   );
 }
 
@@ -2718,10 +2761,7 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
     ...PROVIDERS.filter((p) => !detectedIds.has(p.id)),
   ];
 
-  const placementValue =
-    config.display.placement === "pill" || config.display.placement === "composer"
-      ? "auto"
-      : config.display.placement;
+  const placementValue = config.display.placement === "composer" ? "auto" : config.display.placement;
 
   const generalRows = [
     ui.settingsRow(
@@ -2731,9 +2771,9 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
         label: t(lang, "activeProvider"),
         value: config.providers.active || "auto",
         options: composerOptions,
-        onChange: view.Handler((ev) => {
+        onChange: (ev) => {
           if (ev && ev.value) onUpdateConfig({ providers: { active: ev.value } });
-        }),
+        },
       }),
     ),
     ui.settingsRow(
@@ -2743,14 +2783,16 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
         label: t(lang, "placement"),
         value: placementValue,
         options: [
-          { value: "auto", label: t(lang, "placePillAuto") },
+          { value: "auto", label: t(lang, "placeRingsAuto") },
+          { value: "bottom", label: t(lang, "placeBottom") },
           { value: "header", label: t(lang, "placeHeader") },
+          { value: "pill", label: t(lang, "placePill") },
           { value: "titlebar", label: t(lang, "placeTitlebar") },
-          { value: "both", label: t(lang, "placeHeaderPill") },
+          { value: "both", label: t(lang, "placeRingsPill") },
         ],
-        onChange: view.Handler((ev) => {
+        onChange: (ev) => {
           if (ev && ev.value) onUpdateConfig({ display: { placement: ev.value } });
-        }),
+        },
       }),
     ),
     ui.settingsRow(
@@ -2764,9 +2806,9 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
           { value: "md", label: "M" },
           { value: "lg", label: "L" },
         ],
-        onChange: view.Handler((ev) => {
+        onChange: (ev) => {
           if (ev && ev.value) onUpdateConfig({ display: { size: ev.value } });
-        }),
+        },
       }),
     ),
     ui.settingsRow(
@@ -2779,9 +2821,9 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
           { value: "used", label: t(lang, "modeUsed") },
           { value: "remaining", label: t(lang, "modeRemaining") },
         ],
-        onChange: view.Handler((ev) => {
+        onChange: (ev) => {
           if (ev && ev.value) onUpdateConfig({ display: { mode: ev.value } });
-        }),
+        },
       }),
     ),
     ui.settingsRow(
@@ -2794,9 +2836,9 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
           { value: "relative", label: t(lang, "resetRelative") },
           { value: "datetime", label: t(lang, "resetDatetime") },
         ],
-        onChange: view.Handler((ev) => {
+        onChange: (ev) => {
           if (ev && ev.value) onUpdateConfig({ display: { resetFormat: ev.value } });
-        }),
+        },
       }),
     ),
     ui.settingsRow(
@@ -2810,9 +2852,9 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
           { value: "ru", label: "RU" },
           { value: "en", label: "EN" },
         ],
-        onChange: view.Handler((ev) => {
+        onChange: (ev) => {
           if (ev && ev.value) onUpdateConfig({ display: { language: ev.value } });
-        }),
+        },
       }),
     ),
     ui.settingsRow(
@@ -2828,11 +2870,11 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
           { value: "120", label: "120s" },
           { value: "300", label: "300s" },
         ],
-        onChange: view.Handler((ev) => {
+        onChange: (ev) => {
           if (ev && ev.value) {
             onUpdateConfig({ providers: { refreshSeconds: Number(ev.value) || 30 } });
           }
-        }),
+        },
       }),
     ),
     ui.settingsRow(
@@ -2841,9 +2883,9 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
         key: "fuel-switch-hide-empty",
         label: t(lang, "hideWhenEmpty"),
         checked: Boolean(config.display.hideWhenEmpty),
-        onChange: view.Handler((ev) => {
-          onUpdateConfig({ display: { hideWhenEmpty: Boolean(ev?.checked) } });
-        }),
+        onChange: (ev) => {
+          onUpdateConfig({ display: { hideWhenEmpty: ev?.checked === true } });
+        },
       }),
     ),
   ];
@@ -2861,17 +2903,16 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
         key: `fuel-switch-prov-${p.id}`,
         label: p.label,
         checked: enabled,
-        onChange: view.Handler((ev) => {
-          const nextChecked = Boolean(ev?.checked);
+        onChange: (ev) => {
+          const nextChecked = ev?.checked === true;
           if (typeof onToggleProvider === "function") {
             onToggleProvider(p.id, nextChecked);
           } else {
-            const next = new Set(config.providers.disabled || []);
-            if (nextChecked) next.delete(p.id);
-            else next.add(p.id);
-            onUpdateConfig({ providers: { disabled: Array.from(next) } });
+            const cur = Array.isArray(config.providers.disabled) ? config.providers.disabled : [];
+            const next = nextChecked ? cur.filter((x) => x !== p.id) : cur.includes(p.id) ? cur.slice() : cur.concat([p.id]);
+            onUpdateConfig({ providers: { disabled: next } });
           }
-        }),
+        },
       }),
     );
   });
@@ -2882,7 +2923,7 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
       text: t(lang, "enableAll"),
       size: "small",
       variant: "ghost",
-      onPress: view.Handler(() => onUpdateConfig({ providers: { disabled: [] } })),
+      onPress: () => onUpdateConfig({ providers: { disabled: [] } }),
     }),
   ];
   if (detectedIds.size > 0) {
@@ -2892,10 +2933,10 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
         text: t(lang, "onlyDetected"),
         size: "small",
         variant: "ghost",
-        onPress: view.Handler(() => {
+        onPress: () => {
           const next = PROVIDERS.filter((p) => !detectedIds.has(p.id)).map((p) => p.id);
           onUpdateConfig({ providers: { disabled: next } });
-        }),
+        },
       }),
     );
   }
@@ -2925,6 +2966,7 @@ module.exports = {
   toneFor,
   colorFor,
   renderHeaderSlot,
+  renderBottomSlot,
   renderPopover,
   renderDialog,
   renderSettings,
@@ -2939,7 +2981,13 @@ const { cloneDefaults, normalizeConfig } = __req("src/config.js");
 const { displayPercent, resolveLang, severity, t } = __req("src/format.js");
 const { redact } = __req("src/http.js");
 const { fetchAllProviders, matchProviderForModel } = __req("src/providers/index.js");
-const { renderDialog, renderHeaderSlot, renderPopover, renderSettings } = __req("src/rune/view.js");
+const {
+  renderBottomSlot,
+  renderDialog,
+  renderHeaderSlot,
+  renderPopover,
+  renderSettings,
+} = __req("src/rune/view.js");
 
 function mergeConfigPatch(base, patch) {
   if (!patch || typeof patch !== "object") return base;
@@ -3066,10 +3114,13 @@ module.exports = plugin.defineWindow((ctx) => {
   }
 
   function toggleProvider(id, enabled) {
-    const next = new Set(config.providers.disabled || []);
-    if (enabled) next.delete(id);
-    else next.add(id);
-    updateConfig({ providers: { disabled: Array.from(next) } });
+    const cur = Array.isArray(config.providers.disabled) ? config.providers.disabled : [];
+    const next = enabled
+      ? cur.filter((x) => x !== id)
+      : cur.includes(id)
+        ? cur.slice()
+        : cur.concat([id]);
+    updateConfig({ providers: { disabled: next } });
   }
 
   function resetConfig() {
@@ -3168,8 +3219,10 @@ module.exports = plugin.defineWindow((ctx) => {
           snapshot = { providers: result.providers, updatedAt: result.updatedAt };
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
+          const prevProviders = [];
+          lastById.forEach((v) => prevProviders.push(v));
           snapshot = {
-            providers: Array.from(lastById.values()),
+            providers: prevProviders,
             updatedAt: Date.now(),
             error: msg,
           };
@@ -3206,18 +3259,20 @@ module.exports = plugin.defineWindow((ctx) => {
 
   function showHeader() {
     const p = config.display.placement;
-    return (p === "header" || p === "both") && !isNarrow();
+    return (p === "auto" || p === "header" || p === "composer" || p === "both") && !isNarrow();
+  }
+
+  function showBottom(hasSession) {
+    const p = config.display.placement;
+    return (
+      p === "bottom" ||
+      ((p === "auto" || p === "composer" || p === "both") && (isNarrow() || !hasSession))
+    );
   }
 
   function showPill() {
     const p = config.display.placement;
-    return (
-      p === "auto" ||
-      p === "pill" ||
-      p === "composer" ||
-      p === "both" ||
-      (p === "header" && isNarrow())
-    );
+    return p === "pill" || p === "both" || (p === "header" && isNarrow());
   }
 
   function showTitlebar() {
@@ -3232,7 +3287,10 @@ module.exports = plugin.defineWindow((ctx) => {
     } catch {}
     const modelProv = getModel()?.providerId || getModel()?.providerID || "";
     const widthFlag = isNarrow() ? "n" : "w";
-    return `${prefix}:${changed.Version()}:${configStore.Version()}:${refreshing ? 1 : 0}:${themeId}:${getLang()}:${modelProv}:${widthFlag}:${extra}`;
+    const disabledKey = Array.isArray(config.providers.disabled)
+      ? config.providers.disabled.join(",")
+      : "";
+    return `${prefix}:${changed.Version()}:${configStore.Version()}:${refreshing ? 1 : 0}:${themeId}:${getLang()}:${modelProv}:${widthFlag}:${config.display.placement}:${disabledKey}:${extra}`;
   }
 
   function toggleHeaderPopover() {
@@ -3247,6 +3305,21 @@ module.exports = plugin.defineWindow((ctx) => {
       });
     } catch (err) {
       console.warn("[opencode-fuel] Popover.Toggle failed:", err);
+    }
+  }
+
+  function toggleBottomPopover() {
+    try {
+      Popover?.Toggle?.({
+        id: "fuel",
+        anchorKey: "fuel-bottom-trigger",
+        triggerKey: "fuel-bottom-trigger",
+        side: "top",
+        align: "end",
+        gap: 6,
+      });
+    } catch (err) {
+      console.warn("[opencode-fuel] Popover.Toggle bottom failed:", err);
     }
   }
 
@@ -3285,6 +3358,24 @@ module.exports = plugin.defineWindow((ctx) => {
             lang: getLang(),
             compact,
             onTogglePopover: toggleHeaderPopover,
+          }),
+        );
+      },
+    });
+
+    ctx.AddSlot({
+      id: "bottom",
+      at: "window.bottom",
+      order: 50,
+      render: (view, props) => {
+        const hasSession = Boolean(props?.sessionId);
+        if (!showBottom(hasSession)) return null;
+        return view.Memo("fuel-bottom", memoKey("btm", hasSession ? "s" : "d"), () =>
+          renderBottomSlot(view, {
+            provider: pickActiveProvider(snapshot, config, getModel()),
+            config,
+            lang: getLang(),
+            onTogglePopover: toggleBottomPopover,
           }),
         );
       },

@@ -5,7 +5,13 @@ const { cloneDefaults, normalizeConfig } = require("../config");
 const { displayPercent, resolveLang, severity, t } = require("../format");
 const { redact } = require("../http");
 const { fetchAllProviders, matchProviderForModel } = require("../providers");
-const { renderDialog, renderHeaderSlot, renderPopover, renderSettings } = require("./view");
+const {
+  renderBottomSlot,
+  renderDialog,
+  renderHeaderSlot,
+  renderPopover,
+  renderSettings,
+} = require("./view");
 
 function mergeConfigPatch(base, patch) {
   if (!patch || typeof patch !== "object") return base;
@@ -132,10 +138,13 @@ module.exports = plugin.defineWindow((ctx) => {
   }
 
   function toggleProvider(id, enabled) {
-    const next = new Set(config.providers.disabled || []);
-    if (enabled) next.delete(id);
-    else next.add(id);
-    updateConfig({ providers: { disabled: Array.from(next) } });
+    const cur = Array.isArray(config.providers.disabled) ? config.providers.disabled : [];
+    const next = enabled
+      ? cur.filter((x) => x !== id)
+      : cur.includes(id)
+        ? cur.slice()
+        : cur.concat([id]);
+    updateConfig({ providers: { disabled: next } });
   }
 
   function resetConfig() {
@@ -234,8 +243,10 @@ module.exports = plugin.defineWindow((ctx) => {
           snapshot = { providers: result.providers, updatedAt: result.updatedAt };
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
+          const prevProviders = [];
+          lastById.forEach((v) => prevProviders.push(v));
           snapshot = {
-            providers: Array.from(lastById.values()),
+            providers: prevProviders,
             updatedAt: Date.now(),
             error: msg,
           };
@@ -272,18 +283,20 @@ module.exports = plugin.defineWindow((ctx) => {
 
   function showHeader() {
     const p = config.display.placement;
-    return (p === "header" || p === "both") && !isNarrow();
+    return (p === "auto" || p === "header" || p === "composer" || p === "both") && !isNarrow();
+  }
+
+  function showBottom(hasSession) {
+    const p = config.display.placement;
+    return (
+      p === "bottom" ||
+      ((p === "auto" || p === "composer" || p === "both") && (isNarrow() || !hasSession))
+    );
   }
 
   function showPill() {
     const p = config.display.placement;
-    return (
-      p === "auto" ||
-      p === "pill" ||
-      p === "composer" ||
-      p === "both" ||
-      (p === "header" && isNarrow())
-    );
+    return p === "pill" || p === "both" || (p === "header" && isNarrow());
   }
 
   function showTitlebar() {
@@ -298,7 +311,10 @@ module.exports = plugin.defineWindow((ctx) => {
     } catch {}
     const modelProv = getModel()?.providerId || getModel()?.providerID || "";
     const widthFlag = isNarrow() ? "n" : "w";
-    return `${prefix}:${changed.Version()}:${configStore.Version()}:${refreshing ? 1 : 0}:${themeId}:${getLang()}:${modelProv}:${widthFlag}:${extra}`;
+    const disabledKey = Array.isArray(config.providers.disabled)
+      ? config.providers.disabled.join(",")
+      : "";
+    return `${prefix}:${changed.Version()}:${configStore.Version()}:${refreshing ? 1 : 0}:${themeId}:${getLang()}:${modelProv}:${widthFlag}:${config.display.placement}:${disabledKey}:${extra}`;
   }
 
   function toggleHeaderPopover() {
@@ -313,6 +329,21 @@ module.exports = plugin.defineWindow((ctx) => {
       });
     } catch (err) {
       console.warn("[opencode-fuel] Popover.Toggle failed:", err);
+    }
+  }
+
+  function toggleBottomPopover() {
+    try {
+      Popover?.Toggle?.({
+        id: "fuel",
+        anchorKey: "fuel-bottom-trigger",
+        triggerKey: "fuel-bottom-trigger",
+        side: "top",
+        align: "end",
+        gap: 6,
+      });
+    } catch (err) {
+      console.warn("[opencode-fuel] Popover.Toggle bottom failed:", err);
     }
   }
 
@@ -351,6 +382,24 @@ module.exports = plugin.defineWindow((ctx) => {
             lang: getLang(),
             compact,
             onTogglePopover: toggleHeaderPopover,
+          }),
+        );
+      },
+    });
+
+    ctx.AddSlot({
+      id: "bottom",
+      at: "window.bottom",
+      order: 50,
+      render: (view, props) => {
+        const hasSession = Boolean(props?.sessionId);
+        if (!showBottom(hasSession)) return null;
+        return view.Memo("fuel-bottom", memoKey("btm", hasSession ? "s" : "d"), () =>
+          renderBottomSlot(view, {
+            provider: pickActiveProvider(snapshot, config, getModel()),
+            config,
+            lang: getLang(),
+            onTogglePopover: toggleBottomPopover,
           }),
         );
       },

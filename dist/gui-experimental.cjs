@@ -1,4 +1,4 @@
-// opencode-fuel v1.1.2 — OpenCode Desktop (Electron) bundle
+// opencode-fuel v1.1.3 — OpenCode Desktop (Electron) bundle
 // Built from src/ with zero external dependencies.
 "use strict";
 const __modules = {
@@ -36,10 +36,24 @@ const DEFAULT_CONFIG = {
 const VALID_MODES = new Set(["used", "remaining"]);
 const VALID_STYLES = new Set(["rings", "bars", "text"]);
 const VALID_SIZES = new Set(["sm", "md", "lg"]);
-const VALID_PLACEMENTS = new Set(["auto", "header", "composer", "pill", "titlebar", "both"]);
+const VALID_PLACEMENTS = new Set(["auto", "header", "bottom", "composer", "pill", "titlebar", "both"]);
 const VALID_RESET_FORMATS = new Set(["relative", "datetime"]);
 const VALID_LANGUAGES = new Set(["auto", "ru", "en"]);
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
+
+function uniqueStrings(list) {
+  const seen = Object.create(null);
+  const out = [];
+  for (let i = 0; i < list.length; i++) {
+    const raw = list[i];
+    if (typeof raw !== "string") continue;
+    const val = raw.trim();
+    if (!val || seen[val]) continue;
+    seen[val] = true;
+    out.push(val);
+  }
+  return out;
+}
 
 function isPlainObject(value) {
   return value !== null && typeof value === "object" && !Array.isArray(value);
@@ -101,11 +115,9 @@ function normalizeConfig(raw) {
     typeof d.hideWhenEmpty === "boolean" ? d.hideWhenEmpty : out.display.hideWhenEmpty;
 
   if (Array.isArray(d.windows)) {
-    const cleaned = d.windows
-      .filter((w) => typeof w === "string" && w.trim().length > 0)
-      .map((w) => w.trim());
+    const cleaned = uniqueStrings(d.windows);
     if (cleaned.length > 0) {
-      out.display.windows = Array.from(new Set(cleaned));
+      out.display.windows = cleaned;
     }
   }
 
@@ -123,9 +135,7 @@ function normalizeConfig(raw) {
   out.providers.active =
     typeof p.active === "string" && p.active.trim() ? p.active.trim() : out.providers.active;
   if (Array.isArray(p.disabled)) {
-    out.providers.disabled = Array.from(
-      new Set(p.disabled.filter((id) => typeof id === "string" && id.trim()).map((id) => id.trim())),
-    );
+    out.providers.disabled = uniqueStrings(p.disabled);
   }
   out.providers.refreshSeconds = Math.round(
     clampNumber(p.refreshSeconds, 15, 600, out.providers.refreshSeconds),
@@ -504,6 +514,9 @@ const DICT = {
     size: "Размер",
     placement: "Позиция",
     placeAuto: "Авто",
+    placeRingsAuto: "Кольца (авто)",
+    placeBottom: "Снизу (кольца)",
+    placeRingsPill: "Кольца + пилюля",
     placePillAuto: "Над композером (авто)",
     placeHeader: "Шапка сессии",
     placeHeaderAuto: "Шапка сессии (авто)",
@@ -566,6 +579,9 @@ const DICT = {
     size: "Size",
     placement: "Placement",
     placeAuto: "Auto",
+    placeRingsAuto: "Rings (auto)",
+    placeBottom: "Bottom bar (rings)",
+    placeRingsPill: "Rings + pill",
     placePillAuto: "Above composer (auto)",
     placeHeader: "Session header",
     placeHeaderAuto: "Session header (auto)",
@@ -1174,7 +1190,11 @@ function parseGeminiBuckets(buckets) {
       });
     }
   }
-  return Array.from(tiers.values()).slice(0, 3);
+  const out = [];
+  tiers.forEach((v) => {
+    if (out.length < 3) out.push(v);
+  });
+  return out;
 }
 
 function parseAgyBuckets(body) {
@@ -1213,7 +1233,9 @@ function parseAgyBuckets(body) {
       });
     }
   }
-  return Array.from(byWin.values());
+  const out = [];
+  byWin.forEach((v) => out.push(v));
+  return out;
 }
 
 module.exports = {

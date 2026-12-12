@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.1.3 — 2026-12-12
+
+- **OpenCode (Rune) Settings toggles fixed:** removed all `Array.from(Set)` / `Array.from(Map.values())` calls in `src/config.js`, `src/providers/google.js`, `src/rune/init.js`, and `src/rune/view.js` because `rune-psychoscript` returns `[]` for `Array.from` on sets/iterators — previously wiping `disabled` back to `[]` on every toggle.
+- **OpenCode (Rune) native `(5h) (w) (m)` rings everywhere:** added adaptive `window.bottom` slot paired with `session.header` under default `"auto"` placement. Wide active sessions show rings in `session.header` (zero extra vertical space); narrow windows and new-session screens show the exact same native GPU `(5h) (w) (m)` rings without percentages in a sleek bottom strip right under the composer. Also added explicit **Bottom bar (rings)** placement option.
+- **Tests:** simulated `rune-psychoscript`'s `Array.from(Set) => []` behavior inside `tests/rune.test.js` and verified adaptive header/bottom ring switching plus provider switch ON/OFF persistence.
+
 ## v1.1.2 — 2026-12-12
 
 - **OpenCode (Rune) default placement switched to `ComposerPill`:** always visible above the composer alongside built-in pills (Subagents, Todos, Shell) with compact labels (`5h 0% · w 2% · m 1%` or `Ultra · Active`). Switching to **Session header** automatically falls back to `ComposerPill` in narrow windows (`Layout.Narrow()`).

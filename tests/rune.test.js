@@ -103,6 +103,14 @@ test("dist/rune/opencode-fuel builds cleanly and runs in strict Psychoscript-lik
   }
 
   // Strictly NO process, Buffer, window, document, Intl, or node:* modules!
+  // Also mimic rune-psychoscript where Array.from(Set/Map) returns [].
+  const strictArray = {
+    isArray: Array.isArray,
+    from: (src, mapFn, thisArg) => {
+      if (src instanceof Set || src instanceof Map) return [];
+      return Array.from(src, mapFn, thisArg);
+    },
+  };
   const fn = vm.runInNewContext(
     `(function(module, exports, require) {\n${code}\n})`,
     {
@@ -112,7 +120,7 @@ test("dist/rune/opencode-fuel builds cleanly and runs in strict Psychoscript-lik
       Number,
       String,
       Boolean,
-      Array,
+      Array: strictArray,
       Object,
       Map,
       Set,
@@ -130,7 +138,7 @@ test("dist/rune/opencode-fuel builds cleanly and runs in strict Psychoscript-lik
   assert.equal(typeof windowInitFn, "function");
 
   const registered = {
-    slot: null,
+    slots: {},
     popover: null,
     pill: null,
     titlebar: null,
@@ -147,7 +155,7 @@ test("dist/rune/opencode-fuel builds cleanly and runs in strict Psychoscript-lik
   const ctx = {
     CreateSignal: makeSignal,
     Disposing: makeSignal(),
-    AddSlot: (spec) => (registered.slot = spec),
+    AddSlot: (spec) => (registered.slots[spec.at] = spec),
     AddPopover: (spec) => (registered.popover = spec),
     AddComposerPill: (spec) => (registered.pill = spec),
     AddTitlebarItem: (spec) => (registered.titlebar = spec),
@@ -246,9 +254,11 @@ test("dist/rune/opencode-fuel builds cleanly and runs in strict Psychoscript-lik
   // Wait for initial async refresh to settle.
   await new Promise((r) => setTimeout(r, 30));
 
-  assert.ok(registered.slot, "session.header Slot must be registered");
-  assert.equal(registered.slot.at, "session.header");
-  assert.equal(registered.slot.order, 5);
+  const headerSlot = registered.slots["session.header"];
+  const bottomSlot = registered.slots["window.bottom"];
+  assert.ok(headerSlot, "session.header Slot must be registered");
+  assert.equal(headerSlot.order, 5);
+  assert.ok(bottomSlot, "window.bottom Slot must be registered");
   assert.ok(registered.popover, "Popover must be registered");
   assert.equal(registered.popover.id, "fuel");
   assert.ok(registered.pill, "ComposerPill must be registered");
@@ -262,24 +272,37 @@ test("dist/rune/opencode-fuel builds cleanly and runs in strict Psychoscript-lik
     Handler: (fn2) => fn2,
   };
 
-  // Under default "auto" placement, ComposerPill is shown and session.header stays hidden.
-  const defaultPill = registered.pill.show({ sessionId: "s1", directory: "/" });
-  assert.ok(defaultPill, "ComposerPill must show by default under auto placement");
-  assert.equal(defaultPill.tone, "warning");
-  assert.ok(defaultPill.label.includes("5h 10%"));
-  assert.ok(defaultPill.label.includes("w 55%"));
-  assert.ok(defaultPill.label.includes("m 2%"));
-  assert.equal(
-    registered.slot.render(viewHelper, { sessionId: "s1", directory: "/", compact: false }),
-    null,
-  );
+  // Under default "auto" placement when wide + in session:
+  // rings render in session.header; window.bottom and ComposerPill stay hidden.
+  const wideHeader = headerSlot.render(viewHelper, { sessionId: "s1", directory: "/", compact: false });
+  assert.ok(wideHeader, "session.header slot must render when wide + in session");
+  assert.equal(wideHeader.props.menuTrigger, undefined);
+  assert.ok(findNode(wideHeader, "progressCircle"), "Header slot should render native ui.progressCircle rings");
+  assertNoNullChildren(wideHeader, "header");
+  wideHeader.props.onPress();
+  assert.ok(popoverToggleCall, "Clicking header rings must toggle popover");
+  assert.equal(popoverToggleCall.id, "fuel");
+  assert.equal(popoverToggleCall.anchorKey, "session-header-anchor");
+  assert.equal(bottomSlot.render(viewHelper, { sessionId: "s1", directory: "/" }), null);
+  assert.equal(registered.pill.show({ sessionId: "s1", directory: "/" }), null);
 
-  // Switching model to google-ai-plan shows compact shortLabel ("Ultra · Active").
-  currentModel = { providerId: "google-ai-plan", modelId: "gemini-4-neon" };
-  const ultraPill = registered.pill.show({ sessionId: "s1", directory: "/" });
-  assert.ok(ultraPill);
-  assert.equal(ultraPill.label, "Ultra · Active");
-  currentModel = { providerId: "opencode-go", modelId: "default" };
+  // Under default "auto" placement when narrow OR on draft screen:
+  // session.header hides and window.bottom renders native (5h)(w)(m) rings.
+  narrowMode = true;
+  assert.equal(headerSlot.render(viewHelper, { sessionId: "s1", directory: "/", compact: false }), null);
+  const narrowBottom = bottomSlot.render(viewHelper, { sessionId: "s1", directory: "/" });
+  assert.ok(narrowBottom, "window.bottom must render rings in narrow mode");
+  assert.ok(findNode(narrowBottom, "progressCircle"), "window.bottom must render ui.progressCircle rings");
+  assertNoNullChildren(narrowBottom, "bottom-narrow");
+  const bottomTrigger = collectNodes(narrowBottom).find((n) => n.props?.key === "fuel-bottom-trigger");
+  assert.ok(bottomTrigger);
+  bottomTrigger.props.onPress();
+  assert.equal(popoverToggleCall.anchorKey, "fuel-bottom-trigger");
+  assert.equal(popoverToggleCall.side, "top");
+  narrowMode = false;
+
+  const draftBottom = bottomSlot.render(viewHelper, { sessionId: "", directory: "/" });
+  assert.ok(draftBottom, "window.bottom must render rings on draft screen");
 
   // Popover rendered by AddPopover must be self-framed with fill & shadow and no null children.
   const popTree = registered.popover.render(viewHelper, {});
@@ -311,36 +334,32 @@ test("dist/rune/opencode-fuel builds cleanly and runs in strict Psychoscript-lik
     seenKeys.add(w.props.key);
   }
 
-  // Test interactive controls: switching placement to "header" shows header rings when wide.
+  // Test explicit "bottom" placement stays visible when wide + in session.
   const placementSelect = keyedWidgets.find((w) => w.props.key === "fuel-select-placement");
   assert.ok(placementSelect);
-  placementSelect.props.onChange({ value: "header" });
-  assert.equal(storedConfig.display.placement, "header");
-  assert.equal(registered.pill.show({ sessionId: "s1", directory: "/" }), null);
+  placementSelect.props.onChange({ value: "bottom" });
+  assert.equal(storedConfig.display.placement, "bottom");
+  assert.ok(bottomSlot.render(viewHelper, { sessionId: "s1", directory: "/" }));
+  assert.equal(headerSlot.render(viewHelper, { sessionId: "s1", directory: "/", compact: false }), null);
 
-  const headerTree = registered.slot.render(viewHelper, { sessionId: "s1", directory: "/", compact: false });
-  assert.ok(headerTree, "session.header slot must render when placement is header and window is wide");
-  assert.equal(headerTree.props.menuTrigger, undefined);
-  assert.ok(findNode(headerTree, "progressCircle"), "Header slot should render native ui.progressCircle rings");
-  assertNoNullChildren(headerTree, "header");
-  headerTree.props.onPress();
-  assert.ok(popoverToggleCall, "Clicking header rings must toggle popover");
-  assert.equal(popoverToggleCall.id, "fuel");
-  assert.equal(popoverToggleCall.anchorKey, "session-header-anchor");
+  // Test explicit "pill" placement shows ComposerPill with compact shortLabel.
+  placementSelect.props.onChange({ value: "pill" });
+  assert.equal(storedConfig.display.placement, "pill");
+  const defaultPill = registered.pill.show({ sessionId: "s1", directory: "/" });
+  assert.ok(defaultPill);
+  assert.equal(defaultPill.tone, "warning");
+  assert.ok(defaultPill.label.includes("5h 10%"));
+  assert.ok(defaultPill.label.includes("w 55%"));
+  currentModel = { providerId: "google-ai-plan", modelId: "gemini-4-neon" };
+  const ultraPill = registered.pill.show({ sessionId: "s1", directory: "/" });
+  assert.equal(ultraPill.label, "Ultra · Active");
+  currentModel = { providerId: "opencode-go", modelId: "default" };
 
-  // Narrow window fallback in "header" mode hides header slot and activates ComposerPill.
-  narrowMode = true;
-  assert.equal(
-    registered.slot.render(viewHelper, { sessionId: "s1", directory: "/", compact: false }),
-    null,
-  );
-  const fallbackPill = registered.pill.show({ sessionId: "s1", directory: "/" });
-  assert.ok(fallbackPill, "ComposerPill must show as narrow-window fallback in header mode");
-  narrowMode = false;
-
-  // Test provider switch persists disabled state.
+  // Test provider switch OFF and back ON works even when Array.from(Set) returns [].
   const deepseekSwitch = keyedWidgets.find((w) => w.props.key === "fuel-switch-prov-deepseek");
   assert.ok(deepseekSwitch);
   deepseekSwitch.props.onChange({ checked: false });
-  assert.ok(storedConfig.providers.disabled.includes("deepseek"));
+  assert.equal(JSON.stringify(storedConfig.providers.disabled), JSON.stringify(["deepseek"]));
+  deepseekSwitch.props.onChange({ checked: true });
+  assert.equal(JSON.stringify(storedConfig.providers.disabled), JSON.stringify([]));
 });
