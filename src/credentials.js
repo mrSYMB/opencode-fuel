@@ -56,10 +56,14 @@ function pickOAuth(list, integrationIds, opts = {}) {
   return undefined;
 }
 
+function getDefaultEnv() {
+  return typeof process !== "undefined" && process.env ? process.env : {};
+}
+
 /**
  * Picks the best API-key entry matching `integrationIds`, falling back to env vars.
  */
-function pickKey(list, integrationIds, envVars = [], env = process.env) {
+function pickKey(list, integrationIds, envVars = [], env = getDefaultEnv()) {
   for (const id of integrationIds) {
     const candidates = list.filter((item) => {
       if (getIntegrationId(item) !== id) return false;
@@ -89,7 +93,7 @@ function pickKey(list, integrationIds, envVars = [], env = process.env) {
 /**
  * Fast check whether any credential (OAuth, key, or env var) is present.
  */
-function hasAnyCredential(list, integrationIds, envVars = [], env = process.env) {
+function hasAnyCredential(list, integrationIds, envVars = [], env = getDefaultEnv()) {
   const idSet = new Set(integrationIds);
   for (const item of list) {
     if (!idSet.has(getIntegrationId(item))) continue;
@@ -106,17 +110,36 @@ function hasAnyCredential(list, integrationIds, envVars = [], env = process.env)
   return false;
 }
 
+const B64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+function decodeBase64Url(input) {
+  const b64 = String(input || "").replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "");
+  let bits = 0;
+  let value = 0;
+  let out = "";
+  for (let i = 0; i < b64.length; i++) {
+    const idx = B64_CHARS.indexOf(b64[i]);
+    if (idx < 0) continue;
+    value = (value << 6) | idx;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      out += String.fromCharCode((value >> bits) & 0xff);
+    }
+  }
+  try {
+    return decodeURIComponent(escape(out));
+  } catch {
+    return out;
+  }
+}
+
 function parseJwtPayload(token) {
   if (typeof token !== "string") return null;
   const parts = token.split(".");
   if (parts.length !== 3) return null;
   try {
-    const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-    const json =
-      typeof Buffer !== "undefined"
-        ? Buffer.from(b64, "base64").toString("utf8")
-        : atob(b64);
-    return JSON.parse(json);
+    return JSON.parse(decodeBase64Url(parts[1]));
   } catch {
     return null;
   }

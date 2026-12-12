@@ -1,5 +1,5 @@
-// opencode-fuel v1.0.0 — built from src/
-// Self-contained CommonJS bundle for OpenCode Desktop (main + renderer).
+// opencode-fuel v1.1.0 — OpenCode Desktop (Electron) bundle
+// Built from src/ with zero external dependencies.
 "use strict";
 const __modules = {
   "src/config.js": function(module, exports, __req, require) {
@@ -36,7 +36,7 @@ const DEFAULT_CONFIG = {
 const VALID_MODES = new Set(["used", "remaining"]);
 const VALID_STYLES = new Set(["rings", "bars", "text"]);
 const VALID_SIZES = new Set(["sm", "md", "lg"]);
-const VALID_PLACEMENTS = new Set(["auto", "composer", "pill"]);
+const VALID_PLACEMENTS = new Set(["auto", "composer", "pill", "titlebar", "both"]);
 const VALID_RESET_FORMATS = new Set(["relative", "datetime"]);
 const VALID_LANGUAGES = new Set(["auto", "ru", "en"]);
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{3,8}$/;
@@ -333,10 +333,14 @@ function pickOAuth(list, integrationIds, opts = {}) {
   return undefined;
 }
 
+function getDefaultEnv() {
+  return typeof process !== "undefined" && process.env ? process.env : {};
+}
+
 /**
  * Picks the best API-key entry matching `integrationIds`, falling back to env vars.
  */
-function pickKey(list, integrationIds, envVars = [], env = process.env) {
+function pickKey(list, integrationIds, envVars = [], env = getDefaultEnv()) {
   for (const id of integrationIds) {
     const candidates = list.filter((item) => {
       if (getIntegrationId(item) !== id) return false;
@@ -366,7 +370,7 @@ function pickKey(list, integrationIds, envVars = [], env = process.env) {
 /**
  * Fast check whether any credential (OAuth, key, or env var) is present.
  */
-function hasAnyCredential(list, integrationIds, envVars = [], env = process.env) {
+function hasAnyCredential(list, integrationIds, envVars = [], env = getDefaultEnv()) {
   const idSet = new Set(integrationIds);
   for (const item of list) {
     if (!idSet.has(getIntegrationId(item))) continue;
@@ -383,17 +387,36 @@ function hasAnyCredential(list, integrationIds, envVars = [], env = process.env)
   return false;
 }
 
+const B64_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+function decodeBase64Url(input) {
+  const b64 = String(input || "").replace(/-/g, "+").replace(/_/g, "/").replace(/=+$/, "");
+  let bits = 0;
+  let value = 0;
+  let out = "";
+  for (let i = 0; i < b64.length; i++) {
+    const idx = B64_CHARS.indexOf(b64[i]);
+    if (idx < 0) continue;
+    value = (value << 6) | idx;
+    bits += 6;
+    if (bits >= 8) {
+      bits -= 8;
+      out += String.fromCharCode((value >> bits) & 0xff);
+    }
+  }
+  try {
+    return decodeURIComponent(escape(out));
+  } catch {
+    return out;
+  }
+}
+
 function parseJwtPayload(token) {
   if (typeof token !== "string") return null;
   const parts = token.split(".");
   if (parts.length !== 3) return null;
   try {
-    const b64 = parts[1].replace(/-/g, "+").replace(/_/g, "/");
-    const json =
-      typeof Buffer !== "undefined"
-        ? Buffer.from(b64, "base64").toString("utf8")
-        : atob(b64);
-    return JSON.parse(json);
+    return JSON.parse(decodeBase64Url(parts[1]));
   } catch {
     return null;
   }
@@ -483,6 +506,10 @@ const DICT = {
     placeAuto: "Авто",
     placeComposer: "Композер",
     placePill: "Пилюля",
+    placeTitlebar: "Заголовок",
+    placeBoth: "Везде",
+    openSettings: "Настройки",
+    googleUltraHint: "Месячный пул пилота (ai.dev)",
     resetFormat: "Сброс",
     resetRelative: "Через Xч",
     resetDatetime: "Дата",
@@ -536,6 +563,10 @@ const DICT = {
     placeAuto: "Auto",
     placeComposer: "Composer",
     placePill: "Pill",
+    placeTitlebar: "Titlebar",
+    placeBoth: "Both",
+    openSettings: "Settings",
+    googleUltraHint: "Monthly pilot pool (ai.dev)",
     resetFormat: "Reset time",
     resetRelative: "Relative",
     resetDatetime: "Date",
@@ -575,8 +606,22 @@ function t(lang, key, params) {
   return str;
 }
 
+const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS_RU = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+
+function formatDateFallback(epochMs, lang) {
+  const d = new Date(epochMs);
+  const mon = (lang === "ru" ? MONTHS_RU : MONTHS_EN)[d.getMonth()] || "";
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `${d.getDate()} ${mon} ${hh}:${mm}`;
+}
+
 const dateFmtCache = new Map();
 function getDateFmt(lang) {
+  if (typeof Intl === "undefined" || typeof Intl.DateTimeFormat !== "function") {
+    return null;
+  }
   if (!dateFmtCache.has(lang)) {
     dateFmtCache.set(
       lang,
@@ -597,7 +642,8 @@ function getDateFmt(lang) {
 function formatReset(epochMs, format = "relative", lang = "en", nowMs = Date.now()) {
   if (typeof epochMs !== "number" || !Number.isFinite(epochMs) || epochMs <= 0) return "";
   if (format === "datetime") {
-    return getDateFmt(lang).format(epochMs);
+    const fmt = getDateFmt(lang);
+    return fmt ? fmt.format(epochMs) : formatDateFallback(epochMs, lang);
   }
   const diffMs = epochMs - nowMs;
   if (diffMs <= 0) return lang === "ru" ? "скоро" : "now";
@@ -1069,7 +1115,7 @@ const GEMINI_IDS = ["google-gemini-cli", "gemini-cli", "opencode-gemini-auth", "
 const AGY_IDS = ["google-agy", "opencode-agy-auth", "google-agy-auth"];
 const ALL_IDS = [...GEMINI_IDS, ...AGY_IDS];
 
-function resolveProjectId(entry, env = process.env) {
+function resolveProjectId(entry, env = typeof process !== "undefined" && process.env ? process.env : {}) {
   const v = entry?.value || {};
   const meta = v.metadata || {};
   const [, packedProject, packedManaged] = String(v.refresh || "").split("|");
@@ -1223,6 +1269,73 @@ module.exports = {
     });
     if (!res.ok) throw new Error(res.error);
     return { metrics: parseGeminiBuckets(res.json?.buckets) };
+  },
+};
+
+  },
+  "src/providers/google-ai-plan.js": function(module, exports, __req, require) {
+"use strict";
+
+const { pickOAuth, hasAnyCredential } = __req("src/credentials.js");
+const { parseTimestamp } = __req("src/format.js");
+
+const INTEGRATION_IDS = ["google-ai-plan"];
+
+module.exports = {
+  id: "google-ai-plan",
+  label: "Google AI Ultra",
+  shortLabel: "Ultra",
+
+  matchesModel(providerId) {
+    return String(providerId || "").toLowerCase() === "google-ai-plan";
+  },
+
+  isConfigured(creds, env) {
+    return hasAnyCredential(creds, INTEGRATION_IDS, [], env);
+  },
+
+  async fetch({ creds, now = Date.now() }) {
+    const oauth = pickOAuth(creds, INTEGRATION_IDS);
+    if (!oauth) return { metrics: [] };
+
+    const v = oauth.value || {};
+    const email =
+      typeof v?.metadata?.email === "string" && v.metadata.email.trim()
+        ? v.metadata.email.trim()
+        : undefined;
+    const expires = parseTimestamp(v.expires);
+    const expired = expires !== undefined && expires <= now;
+
+    if (expired) {
+      return {
+        status: "status",
+        metrics: [
+          {
+            key: "status",
+            label: "Ultra",
+            title: "Google AI Ultra",
+            kind: "status",
+            text: "Token expired",
+            detail: email || "Re-sign in via OpenCode",
+          },
+        ],
+      };
+    }
+
+    const detail = [email, "Pilot pool · ai.dev"].filter(Boolean).join(" · ");
+    return {
+      status: "status",
+      metrics: [
+        {
+          key: "status",
+          label: "Ultra",
+          title: "Google AI Ultra",
+          kind: "status",
+          text: "Active",
+          detail,
+        },
+      ],
+    };
   },
 };
 
@@ -2161,6 +2274,7 @@ const PROVIDERS = [
   __req("src/providers/openai.js"),
   __req("src/providers/anthropic.js"),
   __req("src/providers/google.js"),
+  __req("src/providers/google-ai-plan.js"),
   __req("src/providers/deepseek.js"),
   __req("src/providers/openrouter.js"),
   __req("src/providers/kimi.js"),
@@ -2184,12 +2298,27 @@ function matchProviderForModel(providerId, modelId) {
   return PROVIDERS.find((p) => p.matchesModel(providerId, modelId));
 }
 
+function getDefaultEnv() {
+  return typeof process !== "undefined" && process.env ? process.env : {};
+}
+
 /**
  * Fetches all enabled & configured providers in parallel, isolating errors and
  * preserving previous metrics on transient failures.
  */
-async function fetchAllProviders({ ctx, config, requestJson, lastById = new Map(), env = process.env, now = Date.now(), cliRunner }) {
-  const creds = await readCredentials(ctx, requestJson);
+async function fetchAllProviders({
+  ctx,
+  config,
+  requestJson,
+  creds: providedCreds,
+  lastById = new Map(),
+  env = getDefaultEnv(),
+  now = Date.now(),
+  cliRunner,
+}) {
+  const creds = Array.isArray(providedCreds)
+    ? providedCreds
+    : await readCredentials(ctx, requestJson);
   const disabled = new Set(config?.providers?.disabled || []);
   const pinned = config?.providers?.active;
 

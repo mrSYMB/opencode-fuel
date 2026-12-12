@@ -6,7 +6,7 @@
 
 [English](README.md) | **Русский**
 
-Самостоятельный, лёгкий и расширяемый плагин индикаторов квот и балансов для **OpenCode Desktop** с **нулевыми внешними зависимостями**.
+Самостоятельный, лёгкий и расширяемый плагин индикаторов квот и балансов для **OpenCode Desktop (Electron)** и **OpenCode (Rune)** с **нулевыми внешними зависимостями**.
 
 ![OpenCode Fuel в OpenCode Desktop](docs/screenshots/hero.png)
 
@@ -22,11 +22,12 @@
 |---|---|---|
 | ![Поповер](docs/screenshots/popover-status.png) | ![Настройки](docs/screenshots/settings-display.png) | ![Провайдеры](docs/screenshots/settings-providers.png) |
 
-## Поддерживаемые провайдеры (14)
+## Поддерживаемые провайдеры (15)
 
 | Провайдер | Тип | Статус проверки |
 |---|---|---|
 | **OpenCode Go** | Квоты (`5h / w / m`) | Проверен вживую на Desktop + юнит-тесты |
+| **Google AI Ultra** (`google-ai-plan`) | Статус подключения и токена* | Юнит-тесты |
 | **DeepSeek** | Баланс (`USD / CNY`) | Юнит-тесты по спецификации API |
 | **OpenAI** (Plus/Pro/Codex) | Квоты + кредиты | Юнит-тесты по спецификации API |
 | **Anthropic** (Claude OAuth) | Квоты (`5h / w / m`) | Юнит-тесты по спецификации API |
@@ -41,20 +42,19 @@
 | **Ollama Cloud** | Квоты / баланс | Юнит-тесты по спецификации API |
 | **OpenCode Zen** | Баланс / бюджет | Юнит-тесты по спецификации API |
 
+<sub>*У пилота Google `google-ai-plan` пока нет публичного GET-эндпоинта остатка процентов — показывается статус подключения и токена (`Active` / `Token expired`).</sub>
+
 ## Быстрая установка
 
-Скачай готовый архив со страницы **[Releases](https://github.com/mrSYMB/opencode-fuel/releases/latest)** (Node.js не нужен) или клонируй репозиторий.
+Скачай готовый архив со страницы **[Releases](https://github.com/mrSYMB/opencode-fuel/releases/latest)** (Node.js не нужен) или клонируй репозиторий. Установщик сам определяет и **OpenCode Desktop (Electron)**, и **OpenCode (Rune)**.
 
 ### Windows
 1. Запусти `install.cmd` (двойной клик) или в PowerShell:
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
    ```
-   Если переходишь с `@slkiser/opencode-quota` или `opencode-go-rings`, добавь `-CleanLegacy`:
-   ```powershell
-   powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1 -CleanLegacy
-   ```
-2. Полностью перезапусти OpenCode Desktop.
+   Флаги: `-Target auto|desktop|rune|all`, `-CleanLegacy` (перенос со `@slkiser/opencode-quota` / `opencode-go-rings`), `-Uninstall`.
+2. Перезапусти OpenCode. В **OpenCode (Rune)** подтверди доверие плагину `opencode-fuel` при первом запуске — появится пилюля над композером, настройки в `Settings → OpenCode Fuel` и команда `/fuel`.
 
 Удаление:
 ```powershell

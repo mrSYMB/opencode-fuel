@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.1.0 — 2026-12-12
+
+- **OpenCode (Rune) support:** native Psychoscript JS plugin (`dist/rune/opencode-fuel/`) sharing the same provider core and formatting logic as OpenCode Desktop (Electron).
+  - Native `ComposerPill` above the composer (switchable to `Titlebar` or `Both`), native `ui.progressCircle` ring popover, `/fuel` slash command dialog, and native `SettingsPage`.
+- **Google AI Ultra (`google-ai-plan`) detection:** recognizes OpenCode's official `google-ai-plan` OAuth connection (email + token expiry status), kept distinct from Gemini CLI / AGY.
+- **Unified installers:** `install.ps1` and `install.sh` now auto-detect and install/uninstall for both OpenCode Desktop (Electron) and OpenCode (Rune) (`--target auto|desktop|rune|all`).
+- **Psychoscript compatibility:** pure-JS base64url JWT decoding, guarded `Intl.DateTimeFormat` fallback, and guarded `process.env` defaults.
+- **Tests:** added strict Psychoscript sandbox test (`tests/rune.test.js`) and `google-ai-plan` unit tests.
+
 ## v1.0.0 — 2026-12-12
 
 Initial public release of **opencode-fuel**.

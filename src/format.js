@@ -71,6 +71,10 @@ const DICT = {
     placeAuto: "Авто",
     placeComposer: "Композер",
     placePill: "Пилюля",
+    placeTitlebar: "Заголовок",
+    placeBoth: "Везде",
+    openSettings: "Настройки",
+    googleUltraHint: "Месячный пул пилота (ai.dev)",
     resetFormat: "Сброс",
     resetRelative: "Через Xч",
     resetDatetime: "Дата",
@@ -124,6 +128,10 @@ const DICT = {
     placeAuto: "Auto",
     placeComposer: "Composer",
     placePill: "Pill",
+    placeTitlebar: "Titlebar",
+    placeBoth: "Both",
+    openSettings: "Settings",
+    googleUltraHint: "Monthly pilot pool (ai.dev)",
     resetFormat: "Reset time",
     resetRelative: "Relative",
     resetDatetime: "Date",
@@ -163,8 +171,22 @@ function t(lang, key, params) {
   return str;
 }
 
+const MONTHS_EN = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const MONTHS_RU = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+
+function formatDateFallback(epochMs, lang) {
+  const d = new Date(epochMs);
+  const mon = (lang === "ru" ? MONTHS_RU : MONTHS_EN)[d.getMonth()] || "";
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `${d.getDate()} ${mon} ${hh}:${mm}`;
+}
+
 const dateFmtCache = new Map();
 function getDateFmt(lang) {
+  if (typeof Intl === "undefined" || typeof Intl.DateTimeFormat !== "function") {
+    return null;
+  }
   if (!dateFmtCache.has(lang)) {
     dateFmtCache.set(
       lang,
@@ -185,7 +207,8 @@ function getDateFmt(lang) {
 function formatReset(epochMs, format = "relative", lang = "en", nowMs = Date.now()) {
   if (typeof epochMs !== "number" || !Number.isFinite(epochMs) || epochMs <= 0) return "";
   if (format === "datetime") {
-    return getDateFmt(lang).format(epochMs);
+    const fmt = getDateFmt(lang);
+    return fmt ? fmt.format(epochMs) : formatDateFallback(epochMs, lang);
   }
   const diffMs = epochMs - nowMs;
   if (diffMs <= 0) return lang === "ru" ? "скоро" : "now";

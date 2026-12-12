@@ -10,7 +10,7 @@ const GEMINI_IDS = ["google-gemini-cli", "gemini-cli", "opencode-gemini-auth", "
 const AGY_IDS = ["google-agy", "opencode-agy-auth", "google-agy-auth"];
 const ALL_IDS = [...GEMINI_IDS, ...AGY_IDS];
 
-function resolveProjectId(entry, env = process.env) {
+function resolveProjectId(entry, env = typeof process !== "undefined" && process.env ? process.env : {}) {
   const v = entry?.value || {};
   const meta = v.metadata || {};
   const [, packedProject, packedManaged] = String(v.refresh || "").split("|");

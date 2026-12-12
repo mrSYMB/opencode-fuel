@@ -6,7 +6,7 @@
 
 **English** | [Русский](README.ru.md)
 
-A self-contained, zero-dependency multi-provider quota and balance indicator plugin for **OpenCode Desktop**.
+A self-contained, zero-dependency multi-provider quota and balance indicator plugin for **OpenCode Desktop (Electron)** and **OpenCode (Rune)**.
 
 ![OpenCode Fuel in OpenCode Desktop](docs/screenshots/hero.png)
 
@@ -22,11 +22,12 @@ A self-contained, zero-dependency multi-provider quota and balance indicator plu
 |---|---|---|
 | ![Popover status](docs/screenshots/popover-status.png) | ![Display settings](docs/screenshots/settings-display.png) | ![Provider toggles](docs/screenshots/settings-providers.png) |
 
-## Supported Providers (14)
+## Supported Providers (15)
 
 | Provider | Metrics | Verification Status |
 |---|---|---|
 | **OpenCode Go** | Quotas (`5h / w / m`) | Live-tested on Desktop + unit tests |
+| **Google AI Ultra** (`google-ai-plan`) | Connection & token status* | Unit-tested |
 | **DeepSeek** | Balance (`USD / CNY`) | Unit-tested against API spec |
 | **OpenAI** (Plus/Pro/Codex) | Quotas + credits | Unit-tested against API spec |
 | **Anthropic** (Claude OAuth) | Quotas (`5h / w / m`) | Unit-tested against API spec |
@@ -41,17 +42,19 @@ A self-contained, zero-dependency multi-provider quota and balance indicator plu
 | **Ollama Cloud** | Quotas / balance | Unit-tested against API spec |
 | **OpenCode Zen** | Balance / budget | Unit-tested against API spec |
 
+<sub>*Google's `google-ai-plan` pilot does not expose a public remaining-percentage GET endpoint yet; OpenCode Fuel shows account/token status (`Active` / `Token expired`).</sub>
+
 ## Quick Install
 
-Download the latest ready-to-run archive from **[Releases](https://github.com/mrSYMB/opencode-fuel/releases/latest)** (no Node.js required) or clone the repository.
+Download the latest ready-to-run archive from **[Releases](https://github.com/mrSYMB/opencode-fuel/releases/latest)** (no Node.js required) or clone the repository. The installer auto-detects both **OpenCode Desktop (Electron)** and **OpenCode (Rune)**.
 
 ### Windows
 1. Double-click `install.cmd`, or run in PowerShell:
    ```powershell
    powershell -NoProfile -ExecutionPolicy Bypass -File .\install.ps1
    ```
-   Add `-CleanLegacy` if migrating from `@slkiser/opencode-quota` or `opencode-go-rings`.
-2. Fully quit and reopen OpenCode Desktop.
+   Optional flags: `-Target auto|desktop|rune|all`, `-CleanLegacy` (migrates from `@slkiser/opencode-quota` / `opencode-go-rings`), `-Uninstall`.
+2. Restart OpenCode. In **OpenCode (Rune)**, approve `opencode-fuel` in the one-click trust prompt on first launch, then use the pill above the composer, titlebar item, Settings → OpenCode Fuel, or `/fuel`.
 
 Uninstall:
 ```powershell

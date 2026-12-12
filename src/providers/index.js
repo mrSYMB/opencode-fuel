@@ -7,6 +7,7 @@ const PROVIDERS = [
   require("./openai"),
   require("./anthropic"),
   require("./google"),
+  require("./google-ai-plan"),
   require("./deepseek"),
   require("./openrouter"),
   require("./kimi"),
@@ -30,12 +31,27 @@ function matchProviderForModel(providerId, modelId) {
   return PROVIDERS.find((p) => p.matchesModel(providerId, modelId));
 }
 
+function getDefaultEnv() {
+  return typeof process !== "undefined" && process.env ? process.env : {};
+}
+
 /**
  * Fetches all enabled & configured providers in parallel, isolating errors and
  * preserving previous metrics on transient failures.
  */
-async function fetchAllProviders({ ctx, config, requestJson, lastById = new Map(), env = process.env, now = Date.now(), cliRunner }) {
-  const creds = await readCredentials(ctx, requestJson);
+async function fetchAllProviders({
+  ctx,
+  config,
+  requestJson,
+  creds: providedCreds,
+  lastById = new Map(),
+  env = getDefaultEnv(),
+  now = Date.now(),
+  cliRunner,
+}) {
+  const creds = Array.isArray(providedCreds)
+    ? providedCreds
+    : await readCredentials(ctx, requestJson);
   const disabled = new Set(config?.providers?.disabled || []);
   const pinned = config?.providers?.active;
 

@@ -328,3 +328,34 @@ test("fetchAllProviders isolates errors and preserves stale metrics", async () =
   assert.equal(go.metrics[0].used, 15);
   assert.equal(matchProviderForModel("opencode-go")?.id, "opencode-go");
 });
+
+test("google-ai-plan detects active and expired OAuth cleanly and stays distinct from google", async () => {
+  const ultra = getProviderById("google-ai-plan");
+  const google = getProviderById("google");
+  assert.ok(ultra);
+  assert.equal(matchProviderForModel("google-ai-plan")?.id, "google-ai-plan");
+  assert.equal(google.isConfigured([{ integrationID: "google-ai-plan", value: { type: "oauth", access: "u_tok" } }], {}), false);
+  assert.equal(ultra.isConfigured([{ integrationID: "google-ai-plan", value: { type: "oauth", access: "u_tok" } }], {}), true);
+
+  const now = 1_700_000_000_000;
+  const active = await ultra.fetch({
+    creds: [{
+      integrationID: "google-ai-plan",
+      value: { type: "oauth", access: "u_tok", expires: now + 3600_000, metadata: { email: "me@gmail.com" } },
+    }],
+    now,
+  });
+  assert.equal(active.status, "status");
+  assert.equal(active.metrics[0].text, "Active");
+  assert.ok(active.metrics[0].detail.includes("me@gmail.com"));
+
+  const expired = await ultra.fetch({
+    creds: [{
+      integrationID: "google-ai-plan",
+      value: { type: "oauth", access: "u_tok", expires: now - 1000 },
+    }],
+    now,
+  });
+  assert.equal(expired.status, "status");
+  assert.equal(expired.metrics[0].text, "Token expired");
+});

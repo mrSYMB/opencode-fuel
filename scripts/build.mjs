@@ -7,8 +7,11 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
 const SRC_DIR = path.join(ROOT, "src");
 const ENTRY = path.join(SRC_DIR, "index.js");
+const RUNE_ENTRY = path.join(SRC_DIR, "rune", "init.js");
 const DIST_DIR = path.join(ROOT, "dist");
 export const OUT_FILE = path.join(DIST_DIR, "gui-experimental.cjs");
+export const RUNE_OUT_DIR = path.join(DIST_DIR, "rune", "opencode-fuel");
+const RUNE_OUT_FILE = path.join(RUNE_OUT_DIR, "init.js");
 const PKG = JSON.parse(fs.readFileSync(path.join(ROOT, "package.json"), "utf8"));
 
 function toModuleId(filePath) {
@@ -56,16 +59,16 @@ function collectModules(entryFile) {
   return order;
 }
 
-export function build() {
-  if (!fs.existsSync(ENTRY)) {
-    throw new Error(`Missing entry file: ${ENTRY}`);
+function bundleTarget(entryFile, outFile, label) {
+  if (!fs.existsSync(entryFile)) {
+    throw new Error(`Missing entry file: ${entryFile}`);
   }
-  const modules = collectModules(ENTRY);
-  const entryId = toModuleId(ENTRY);
+  const modules = collectModules(entryFile);
+  const entryId = toModuleId(entryFile);
 
   const lines = [
-    `// ${PKG.name} v${PKG.version} — built from src/`,
-    `// Self-contained CommonJS bundle for OpenCode Desktop (main + renderer).`,
+    `// ${PKG.name} v${PKG.version} — ${label}`,
+    `// Built from src/ with zero external dependencies.`,
     `"use strict";`,
     `const __modules = {`,
   ];
@@ -90,12 +93,25 @@ export function build() {
   lines.push(`module.exports = __req(${JSON.stringify(entryId)});`);
   lines.push("");
 
-  fs.mkdirSync(DIST_DIR, { recursive: true });
-  fs.writeFileSync(OUT_FILE, lines.join("\n"), "utf8");
+  fs.mkdirSync(path.dirname(outFile), { recursive: true });
+  fs.writeFileSync(outFile, lines.join("\n"), "utf8");
 
-  execFileSync(process.execPath, ["--check", OUT_FILE], { stdio: "pipe" });
-  const sizeKb = (fs.statSync(OUT_FILE).size / 1024).toFixed(1);
-  console.log(`Built ${toModuleId(OUT_FILE)} (${modules.length} modules, ${sizeKb} KB)`);
+  execFileSync(process.execPath, ["--check", outFile], { stdio: "pipe" });
+  const sizeKb = (fs.statSync(outFile).size / 1024).toFixed(1);
+  console.log(`Built ${toModuleId(outFile)} (${modules.length} modules, ${sizeKb} KB)`);
+}
+
+export function build() {
+  bundleTarget(ENTRY, OUT_FILE, "OpenCode Desktop (Electron) bundle");
+
+  fs.rmSync(RUNE_OUT_DIR, { recursive: true, force: true });
+  fs.mkdirSync(path.join(RUNE_OUT_DIR, "icons"), { recursive: true });
+  bundleTarget(RUNE_ENTRY, RUNE_OUT_FILE, "OpenCode (Rune) Psychoscript bundle");
+  fs.copyFileSync(path.join(SRC_DIR, "rune", "plugin.toml"), path.join(RUNE_OUT_DIR, "plugin.toml"));
+  fs.copyFileSync(
+    path.join(SRC_DIR, "rune", "icons", "fuel.svg"),
+    path.join(RUNE_OUT_DIR, "icons", "fuel.svg"),
+  );
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {

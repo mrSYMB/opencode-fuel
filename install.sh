@@ -3,15 +3,23 @@ set -euo pipefail
 
 UNINSTALL=0
 CLEAN_LEGACY=0
+TARGET="auto"
 CONFIG_DIR="${XDG_CONFIG_HOME:-$HOME/.config}/opencode"
+if [[ "$(uname -s)" == "Darwin" ]]; then
+  RUNE_DIR="$HOME/Library/Application Support/rune-opencode"
+else
+  RUNE_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/rune-opencode"
+fi
 
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --uninstall) UNINSTALL=1; shift ;;
     --clean-legacy) CLEAN_LEGACY=1; shift ;;
+    --target) TARGET="$2"; shift 2 ;;
     --config-dir) CONFIG_DIR="$2"; shift 2 ;;
+    --rune-dir) RUNE_DIR="$2"; shift 2 ;;
     -h|--help)
-      echo "Usage: ./install.sh [--uninstall] [--clean-legacy] [--config-dir <path>]"
+      echo "Usage: ./install.sh [--uninstall] [--clean-legacy] [--target auto|desktop|rune|all] [--config-dir <path>] [--rune-dir <path>]"
       exit 0
       ;;
     *) echo "Unknown option: $1" >&2; exit 1 ;;
@@ -22,19 +30,27 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 CONFIG_FILE="$CONFIG_DIR/opencode.jsonc"
 PLUGIN_DIR="$CONFIG_DIR/plugins/opencode-fuel"
 TARGET_FILE="$PLUGIN_DIR/gui-experimental.cjs"
+RUNE_PLUGIN_DIR="$RUNE_DIR/plugins/opencode-fuel"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 ENTRY="./plugins/opencode-fuel"
 
+DO_DESKTOP=0
+DO_RUNE=0
+if [[ "$TARGET" == "desktop" || "$TARGET" == "all" || ( "$TARGET" == "auto" && -f "$CONFIG_FILE" ) ]]; then
+  DO_DESKTOP=1
+fi
+if [[ "$TARGET" == "rune" || "$TARGET" == "all" || ( "$TARGET" == "auto" && -d "$RUNE_DIR" ) ]]; then
+  DO_RUNE=1
+fi
+
 echo ""
-echo "OpenCode config: $CONFIG_DIR"
+echo "opencode-fuel installer (target: $TARGET)"
+echo "  Desktop (Electron): $DO_DESKTOP ($CONFIG_DIR)"
+echo "  OpenCode (Rune):    $DO_RUNE ($RUNE_DIR)"
 echo ""
 
-if [[ ! -d "$CONFIG_DIR" ]]; then
-  echo "Error: OpenCode config folder not found: $CONFIG_DIR (start OpenCode Desktop once first)" >&2
-  exit 1
-fi
-if [[ ! -f "$CONFIG_FILE" ]]; then
-  echo "Error: Config file not found: $CONFIG_FILE" >&2
+if [[ "$DO_DESKTOP" -eq 0 && "$DO_RUNE" -eq 0 ]]; then
+  echo "Error: Neither OpenCode Desktop ($CONFIG_FILE) nor OpenCode Rune ($RUNE_DIR) was found." >&2
   exit 1
 fi
 
@@ -91,39 +107,63 @@ update_config_jsonc() {
 }
 
 if [[ "$UNINSTALL" -eq 1 ]]; then
-  cp "$CONFIG_FILE" "$CONFIG_FILE.bak-$STAMP"
-  echo "[1/2] backup -> $CONFIG_FILE.bak-$STAMP"
-  update_config_jsonc "uninstall"
-  rm -rf "$PLUGIN_DIR"
-  echo "[2/2] uninstalled opencode-fuel (opencode-fuel.json preserved)"
-  echo "Done. Restart OpenCode Desktop."
+  if [[ "$DO_DESKTOP" -eq 1 && -f "$CONFIG_FILE" ]]; then
+    cp "$CONFIG_FILE" "$CONFIG_FILE.bak-$STAMP"
+    echo "[Desktop] backup -> $CONFIG_FILE.bak-$STAMP"
+    update_config_jsonc "uninstall"
+    rm -rf "$PLUGIN_DIR"
+    echo "[Desktop] uninstalled opencode-fuel (opencode-fuel.json preserved)"
+  fi
+  if [[ "$DO_RUNE" -eq 1 && -d "$RUNE_PLUGIN_DIR" ]]; then
+    rm -rf "$RUNE_PLUGIN_DIR"
+    echo "[Rune]    uninstalled opencode-fuel"
+  fi
+  echo "Done. Restart OpenCode."
   exit 0
 fi
 
-SOURCE_BUNDLE="$SCRIPT_DIR/gui-experimental.cjs"
-if [[ ! -f "$SOURCE_BUNDLE" ]]; then
-  SOURCE_BUNDLE="$SCRIPT_DIR/dist/gui-experimental.cjs"
+if [[ "$DO_DESKTOP" -eq 1 ]]; then
+  SOURCE_BUNDLE="$SCRIPT_DIR/gui-experimental.cjs"
+  if [[ ! -f "$SOURCE_BUNDLE" ]]; then
+    SOURCE_BUNDLE="$SCRIPT_DIR/dist/gui-experimental.cjs"
+  fi
+  if [[ ! -f "$SOURCE_BUNDLE" ]]; then
+    echo "Error: Cannot find gui-experimental.cjs next to install.sh or in dist/" >&2
+    exit 1
+  fi
+
+  mkdir -p "$PLUGIN_DIR"
+  cp "$SOURCE_BUNDLE" "$TARGET_FILE"
+  echo "[Desktop] copied -> $TARGET_FILE"
+
+  cp "$CONFIG_FILE" "$CONFIG_FILE.bak-$STAMP"
+  echo "[Desktop] backup -> $CONFIG_FILE.bak-$STAMP"
+  update_config_jsonc "install"
+  echo "[Desktop] registered \"$ENTRY\" in opencode.jsonc"
+
+  if [[ "$CLEAN_LEGACY" -eq 1 && -d "$CONFIG_DIR/plugins/opencode-go-rings" ]]; then
+    mkdir -p "$CONFIG_DIR/legacy-backup"
+    mv "$CONFIG_DIR/plugins/opencode-go-rings" "$CONFIG_DIR/legacy-backup/opencode-go-rings-$STAMP"
+    echo "[Desktop] archived legacy plugin -> $CONFIG_DIR/legacy-backup/opencode-go-rings-$STAMP"
+  fi
 fi
-if [[ ! -f "$SOURCE_BUNDLE" ]]; then
-  echo "Error: Cannot find gui-experimental.cjs next to install.sh or in dist/" >&2
-  exit 1
-fi
 
-mkdir -p "$PLUGIN_DIR"
-cp "$SOURCE_BUNDLE" "$TARGET_FILE"
-echo "[1/2] plugin copied -> $TARGET_FILE"
+if [[ "$DO_RUNE" -eq 1 ]]; then
+  RUNE_SRC="$SCRIPT_DIR/rune/opencode-fuel"
+  if [[ ! -d "$RUNE_SRC" ]]; then
+    RUNE_SRC="$SCRIPT_DIR/dist/rune/opencode-fuel"
+  fi
+  if [[ ! -d "$RUNE_SRC" ]]; then
+    echo "Error: Cannot find Rune plugin folder rune/opencode-fuel or dist/rune/opencode-fuel" >&2
+    exit 1
+  fi
 
-cp "$CONFIG_FILE" "$CONFIG_FILE.bak-$STAMP"
-echo "[2/2] backup        -> $CONFIG_FILE.bak-$STAMP"
-update_config_jsonc "install"
-echo "      registered \"$ENTRY\" in opencode.jsonc"
-
-if [[ "$CLEAN_LEGACY" -eq 1 && -d "$CONFIG_DIR/plugins/opencode-go-rings" ]]; then
-  mkdir -p "$CONFIG_DIR/legacy-backup"
-  mv "$CONFIG_DIR/plugins/opencode-go-rings" "$CONFIG_DIR/legacy-backup/opencode-go-rings-$STAMP"
-  echo "      archived legacy plugin -> $CONFIG_DIR/legacy-backup/opencode-go-rings-$STAMP"
+  mkdir -p "$RUNE_PLUGIN_DIR"
+  cp -R "$RUNE_SRC/." "$RUNE_PLUGIN_DIR/"
+  echo "[Rune]    copied -> $RUNE_PLUGIN_DIR"
+  echo "[Rune]    on next launch, approve opencode-fuel in the trust prompt (or Settings -> Plugins)"
 fi
 
 echo ""
-echo "Done. Fully quit and reopen OpenCode Desktop to load opencode-fuel."
+echo "Done. Restart OpenCode Desktop / Rune to load opencode-fuel."
 echo ""
