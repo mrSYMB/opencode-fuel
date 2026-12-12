@@ -1,4 +1,4 @@
-// opencode-fuel v1.1.3 — OpenCode Desktop (Electron) bundle
+// opencode-fuel v1.1.4 — OpenCode Desktop (Electron) bundle
 // Built from src/ with zero external dependencies.
 "use strict";
 const __modules = {
@@ -514,6 +514,7 @@ const DICT = {
     size: "Размер",
     placement: "Позиция",
     placeAuto: "Авто",
+    placeBottomAuto: "Под композером — кольца (авто)",
     placeRingsAuto: "Кольца (авто)",
     placeBottom: "Снизу (кольца)",
     placeRingsPill: "Кольца + пилюля",
@@ -579,6 +580,7 @@ const DICT = {
     size: "Size",
     placement: "Placement",
     placeAuto: "Auto",
+    placeBottomAuto: "Under composer — rings (auto)",
     placeRingsAuto: "Rings (auto)",
     placeBottom: "Bottom bar (rings)",
     placeRingsPill: "Rings + pill",

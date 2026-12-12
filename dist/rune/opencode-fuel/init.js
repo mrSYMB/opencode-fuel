@@ -1,4 +1,4 @@
-// opencode-fuel v1.1.3 — OpenCode (Rune) Psychoscript bundle
+// opencode-fuel v1.1.4 — OpenCode (Rune) Psychoscript bundle
 // Built from src/ with zero external dependencies.
 "use strict";
 const __modules = {
@@ -290,6 +290,7 @@ const DICT = {
     size: "Размер",
     placement: "Позиция",
     placeAuto: "Авто",
+    placeBottomAuto: "Под композером — кольца (авто)",
     placeRingsAuto: "Кольца (авто)",
     placeBottom: "Снизу (кольца)",
     placeRingsPill: "Кольца + пилюля",
@@ -355,6 +356,7 @@ const DICT = {
     size: "Size",
     placement: "Placement",
     placeAuto: "Auto",
+    placeBottomAuto: "Under composer — rings (auto)",
     placeRingsAuto: "Rings (auto)",
     placeBottom: "Bottom bar (rings)",
     placeRingsPill: "Rings + pill",
@@ -2761,7 +2763,10 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
     ...PROVIDERS.filter((p) => !detectedIds.has(p.id)),
   ];
 
-  const placementValue = config.display.placement === "composer" ? "auto" : config.display.placement;
+  const placementValue =
+    config.display.placement === "bottom" || config.display.placement === "composer"
+      ? "auto"
+      : config.display.placement;
 
   const generalRows = [
     ui.settingsRow(
@@ -2783,8 +2788,7 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
         label: t(lang, "placement"),
         value: placementValue,
         options: [
-          { value: "auto", label: t(lang, "placeRingsAuto") },
-          { value: "bottom", label: t(lang, "placeBottom") },
+          { value: "auto", label: t(lang, "placeBottomAuto") },
           { value: "header", label: t(lang, "placeHeader") },
           { value: "pill", label: t(lang, "placePill") },
           { value: "titlebar", label: t(lang, "placeTitlebar") },
@@ -3259,20 +3263,23 @@ module.exports = plugin.defineWindow((ctx) => {
 
   function showHeader() {
     const p = config.display.placement;
-    return (p === "auto" || p === "header" || p === "composer" || p === "both") && !isNarrow();
+    return p === "header" && !isNarrow();
   }
 
-  function showBottom(hasSession) {
+  function showBottom() {
     const p = config.display.placement;
     return (
+      p === "auto" ||
       p === "bottom" ||
-      ((p === "auto" || p === "composer" || p === "both") && (isNarrow() || !hasSession))
+      p === "composer" ||
+      p === "both" ||
+      (p === "header" && isNarrow())
     );
   }
 
   function showPill() {
     const p = config.display.placement;
-    return p === "pill" || p === "both" || (p === "header" && isNarrow());
+    return p === "pill" || p === "both";
   }
 
   function showTitlebar() {
@@ -3368,8 +3375,8 @@ module.exports = plugin.defineWindow((ctx) => {
       at: "window.bottom",
       order: 50,
       render: (view, props) => {
+        if (!showBottom()) return null;
         const hasSession = Boolean(props?.sessionId);
-        if (!showBottom(hasSession)) return null;
         return view.Memo("fuel-bottom", memoKey("btm", hasSession ? "s" : "d"), () =>
           renderBottomSlot(view, {
             provider: pickActiveProvider(snapshot, config, getModel()),
@@ -3478,9 +3485,8 @@ module.exports = plugin.defineWindow((ctx) => {
   });
 
   if (configStore.Changed?.Connect) {
-    configStore.Changed.Connect((val) => {
-      const next = val !== undefined ? val : configStore.Get();
-      config = normalizeConfig(next);
+    configStore.Changed.Connect(() => {
+      config = normalizeConfig(configStore.Get());
       restartTimer();
       notify();
     });

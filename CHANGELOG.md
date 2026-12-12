@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.1.4 — 2026-12-12
+
+- **OpenCode (Rune) Settings persistence root cause fixed:** `Store.<name>.Changed` in `anomalyco/opencode-rune` (`services/watch.rs`) passes `Data::Nil` (`null`), which bypassed `val !== undefined` and reset `config` via `normalizeConfig(null)` on every toggle/dropdown click. The listener now always reads `configStore.Get()`.
+- **OpenCode (Rune) default placement set to `window.bottom` rings:** native GPU `(5h) (w) (m)` rings without percentages render right under the composer in both wide and narrow windows by default (no rings in top-right `session.header` unless explicitly selected).
+
 ## v1.1.3 — 2026-12-12
 
 - **OpenCode (Rune) Settings toggles fixed:** removed all `Array.from(Set)` / `Array.from(Map.values())` calls in `src/config.js`, `src/providers/google.js`, `src/rune/init.js`, and `src/rune/view.js` because `rune-psychoscript` returns `[]` for `Array.from` on sets/iterators — previously wiping `disabled` back to `[]` on every toggle.

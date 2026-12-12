@@ -283,20 +283,23 @@ module.exports = plugin.defineWindow((ctx) => {
 
   function showHeader() {
     const p = config.display.placement;
-    return (p === "auto" || p === "header" || p === "composer" || p === "both") && !isNarrow();
+    return p === "header" && !isNarrow();
   }
 
-  function showBottom(hasSession) {
+  function showBottom() {
     const p = config.display.placement;
     return (
+      p === "auto" ||
       p === "bottom" ||
-      ((p === "auto" || p === "composer" || p === "both") && (isNarrow() || !hasSession))
+      p === "composer" ||
+      p === "both" ||
+      (p === "header" && isNarrow())
     );
   }
 
   function showPill() {
     const p = config.display.placement;
-    return p === "pill" || p === "both" || (p === "header" && isNarrow());
+    return p === "pill" || p === "both";
   }
 
   function showTitlebar() {
@@ -392,8 +395,8 @@ module.exports = plugin.defineWindow((ctx) => {
       at: "window.bottom",
       order: 50,
       render: (view, props) => {
+        if (!showBottom()) return null;
         const hasSession = Boolean(props?.sessionId);
-        if (!showBottom(hasSession)) return null;
         return view.Memo("fuel-bottom", memoKey("btm", hasSession ? "s" : "d"), () =>
           renderBottomSlot(view, {
             provider: pickActiveProvider(snapshot, config, getModel()),
@@ -502,9 +505,8 @@ module.exports = plugin.defineWindow((ctx) => {
   });
 
   if (configStore.Changed?.Connect) {
-    configStore.Changed.Connect((val) => {
-      const next = val !== undefined ? val : configStore.Get();
-      config = normalizeConfig(next);
+    configStore.Changed.Connect(() => {
+      config = normalizeConfig(configStore.Get());
       restartTimer();
       notify();
     });

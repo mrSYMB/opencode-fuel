@@ -341,7 +341,10 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
     ...PROVIDERS.filter((p) => !detectedIds.has(p.id)),
   ];
 
-  const placementValue = config.display.placement === "composer" ? "auto" : config.display.placement;
+  const placementValue =
+    config.display.placement === "bottom" || config.display.placement === "composer"
+      ? "auto"
+      : config.display.placement;
 
   const generalRows = [
     ui.settingsRow(
@@ -363,8 +366,7 @@ function renderSettings(view, { snapshot, config, lang, onUpdateConfig, onToggle
         label: t(lang, "placement"),
         value: placementValue,
         options: [
-          { value: "auto", label: t(lang, "placeRingsAuto") },
-          { value: "bottom", label: t(lang, "placeBottom") },
+          { value: "auto", label: t(lang, "placeBottomAuto") },
           { value: "header", label: t(lang, "placeHeader") },
           { value: "pill", label: t(lang, "placePill") },
           { value: "titlebar", label: t(lang, "placeTitlebar") },
